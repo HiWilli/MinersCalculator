@@ -261,12 +261,12 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
                 Column(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
                         ores.forEach { o -> Text(o.name, Modifier.width(colW), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End) }
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center) }
                     }
                     (1..counts).forEach { n ->
                         Row(Modifier.height(rowH).background(if (n % 2 == 1) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
                             ores.forEach { o -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                                style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                                style = numStyle, textAlign = TextAlign.Center, maxLines = 1) }
                         }
                     }
                 }
@@ -286,12 +286,12 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
                 }
                 Column(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
                     Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
-                        (1..counts).forEach { n -> Text("$n×", Modifier.width(colW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, textAlign = TextAlign.End) }
+                        (1..counts).forEach { n -> Text("$n×", Modifier.width(colW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, textAlign = TextAlign.Center) }
                     }
                     ores.forEachIndexed { i, o ->
                         Row(Modifier.height(rowH).background(if (i % 2 == 0) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
                             (1..counts).forEach { n -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                                style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                                style = numStyle, textAlign = TextAlign.Center, maxLines = 1) }
                         }
                     }
                 }
