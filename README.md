@@ -23,11 +23,12 @@ Android-приложение для добычи в Star Citizen 5.0: подбо
 Тесты сверяют формулу с таблицами документа «Соло-добыча на Argo MOLE в Star Citizen 5.0»: `./gradlew testDebugUnitTest`.
 
 ## Источники данных
-- [scminer.rocks](https://scminer.rocks/data/signature-scanner) (патч 5.0) — сигнатуры всех 37 руд и самоцветов, цены, лучшие локации ([Mineral Directory](https://scminer.rocks/data/mineral-directory)), чертежи Recco Battaglia и Shubin Interstellar.
+- [scminer.rocks](https://scminer.rocks/data/signature-scanner) (патч 5.0) — сигнатуры всех 37 руд и самоцветов, цены, лучшие локации ([Mineral Directory](https://scminer.rocks/data/mineral-directory)), чертежи Recco Battaglia и Shubin Interstellar, корабли-награды Recco (Golem, Prospector, MOLE Alliance).
 - [GrimHEX](https://grimhex.net/tools/mining/lasers) — лазеры, модули, гаджеты, формула.
 - [SCUplift 5.0.0 LIVE](https://scuplift.com/en/mining) — руды, доли по локациям.
 - [SC DataHub 4.10.3](https://sc-datahub.com/tools/mining/ores) — сопротивление, нестабильность, цены руд.
 - [Star Citizen Wiki](https://starcitizen.tools/Mining) и [API](https://api.star-citizen.wiki/locations/lyria) (4.10.3) — магазины и цены (UEX), рецепты крафта, лазеры S0, сигнатуры обломков для сальважа.
+- [ExpCarry: Recco Battaglia](https://expcarry.com/star-citizen-recco-battaglia-guide) — цепочка миссий, престижные контракты с кораблями.
 - [The Impound](https://theimpound.com/blogs/guides/recco-battaglia-mining-blueprints-ore-pods) — крафтовые поды для руды.
 - [Mining Material Finder](https://citizen-starter-guide.com/star-citizen-mining-material-finder/) — лучшие локации.
 - CitadelSC (через документ по MOLE) — влияние качества крафта на мощность лазера.

@@ -146,6 +146,11 @@ fun ItemInfoDialog(item: Item, onClose: () -> Unit) {
 fun SourceBlock(source: Source) {
     Text("Доступность: ${source.availability}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
     source.note?.let { Small(it) }
+    source.reward?.let {
+        Spacer(Modifier.height(4.dp))
+        Text("Награда за миссию:", fontSize = 13.sp, color = Accent)
+        Small(it)
+    }
     if (source.shops.isNotEmpty()) {
         Spacer(Modifier.height(4.dp))
         Text("Где купить (aUEC):", fontSize = 13.sp, color = Accent)

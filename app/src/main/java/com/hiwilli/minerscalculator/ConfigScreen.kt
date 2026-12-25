@@ -418,6 +418,7 @@ fun TurretEditor(ship: Ship, plan: Mining.TurretPlan, onClose: () -> Unit, onSav
 
 fun priceLabel(s: Source, stock: Boolean): String = when {
     stock -> "стоковый"
+    s.price != null && s.reward != null -> "${Mining.money(s.price)} / награда Recco"
     s.price != null && s.craftable -> "${Mining.money(s.price)} / крафт"
     s.price != null -> Mining.money(s.price)
     s.craftable -> "только крафт"

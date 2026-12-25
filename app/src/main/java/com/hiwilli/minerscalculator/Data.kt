@@ -56,11 +56,15 @@ data class Source(
     val recipe: Recipe? = null,
     val blueprint: String? = null,
     val note: String? = null,
+    /** Можно получить наградой за миссию (например, Alliance-корабли Recco Battaglia). */
+    val reward: String? = null,
 ) {
     val buyable get() = price != null && shops.isNotEmpty()
     val craftable get() = recipe != null
     val availability: String
         get() = when {
+            buyable && reward != null -> "покупка; вариант Alliance — награда за миссию"
+            reward != null -> "награда за миссию"
             buyable && craftable -> "покупка и крафт"
             buyable -> "только покупка"
             craftable -> "только крафт"
@@ -287,16 +291,21 @@ object Catalog {
         Recipe(listOf("Iron 0,30 SCU на один под (другие материалы не опубликованы)")),
         "Recco Battaglia (Levski): «Idea for Isaac», Trusted Associate (6000 реп.).", "В магазинах не продаётся")
 
+    private const val ALLIANCE = " Контракт одноразовый (+800 реп.), открывается на ранге; корабль выдаётся после выполнения контракта, а не за сам ранг, " +
+        "и доставляется в домашнюю локацию. Привязан ли он к аккаунту (My Hangar) или только к игре, CIG не подтверждала. Данные: scminer.rocks (5.0), ExpCarry."
+
     val ships: List<Ship> = listOf(
         Ship("prospector", "MISC Prospector", "MISC", 1, 1, 1, listOf("arbor_mh1"), true, false,
             OrePod("Стоковые MISC Ore Pod", 32, "4 пода; Wiki: трюм 32 SCU, в тексте 4 × 12 = 48 SCU", Source(null, emptyList(), note = "Входит в корабль")),
             OrePod("MISC Enhanced Ore Pod", 60, "4 × 15 SCU", enhancedPod),
-            Source(2_783_020, listOf("2 783 020 — New Deal, Lorville", "2 929 500 — Buy and Fly: Orbituary, Ruin Station, Checkmate (Pyro)", "Аренда ≈ 73 000 в 28 местах")),
+            Source(2_783_020, listOf("2 783 020 — New Deal, Lorville", "2 929 500 — Buy and Fly: Orbituary, Ruin Station, Checkmate (Pyro)", "Аренда ≈ 73 000 в 28 местах"),
+                reward = "MISC Prospector Alliance — Recco Battaglia (Levski, Nyx): престижный контракт «Scan with a Prospector Payout», ранг Prestige 2 «Alliance Vanguard» (30 000 реп.)." + ALLIANCE),
             listOf("Один пилот, один лазер S1 на выдвижной стреле.", "Alliance-версия идёт с Helix I.")),
         Ship("mole", "ARGO MOLE", "ARGO", 4, 3, 2, listOf("arbor_mh2", "arbor_mh2", "arbor_mh2"), true, false,
             OrePod("Стоковые Argo Ore Pod", 96, "8 × 12 SCU", Source(null, emptyList(), note = "Входит в корабль")),
             OrePod("MISC Enhanced Ore Pod", 120, "8 × 15 SCU", enhancedPod),
-            Source(8_483_740, listOf("8 483 740 — Lorville, Orbituary, Ruin Station, Checkmate", "9 376 760 — Teach's, Levski", "Аренда ≈ 223 000")),
+            Source(8_483_740, listOf("8 483 740 — Lorville, Orbituary, Ruin Station, Checkmate", "9 376 760 — Teach's, Levski", "Аренда ≈ 223 000"),
+                reward = "ARGO MOLE Alliance — Recco Battaglia (Levski, Nyx): престижный контракт «Mining and MOLE», ранг Prestige 3 «Apex Champion» (69 600 реп.)." + ALLIANCE),
             listOf("В 5.0 пилот не стреляет из кабины: лазер работает, только пока игрок сидит в турели.",
                 "Соло — по камню работает ровно один лазер, каждая турель должна справляться сама.",
                 "Экипаж 2–3 (+пилот при 4) — мощности лазеров по одному камню складываются.",
@@ -304,7 +313,8 @@ object Catalog {
         Ship("golem", "Drake Golem", "Drake", 1, 1, 1, listOf("pitman"), true, false,
             OrePod("Drake Ore Pod (съёмные)", 32, "2 × 16 SCU", Source(null, emptyList(), note = "Входит в корабль")),
             OrePod("GOLEM MC-4 Ore Pod", 40, "2 × 20 SCU", mc4Pod),
-            Source(1_005_480, listOf("1 005 480 — Lorville, Orbituary, Ruin Station, Checkmate", "1 111 320 — Teach's, Levski", "Аренда ≈ 15 900")),
+            Source(1_005_480, listOf("1 005 480 — Lorville, Orbituary, Ruin Station, Checkmate", "1 111 320 — Teach's, Levski", "Аренда ≈ 15 900"),
+                reward = "Drake Golem Alliance — Recco Battaglia (Levski, Nyx): престижный контракт «Extra Special Job», ранг Prestige 1 «Master Operator» (10 800 реп.)." + ALLIANCE),
             listOf("Стоковый Pitman — «фирменный» лазер Drake; калькулятор GrimHEX разрешает ставить любой S1.")),
         Ship("roc", "Greycat ROC", "Greycat", 1, 1, 0, emptyList(), false, true,
             OrePod("Greycat ROC Ore Pod", 1, "1,2 SCU", Source(null, emptyList(), note = "Входит в машину")), null,
