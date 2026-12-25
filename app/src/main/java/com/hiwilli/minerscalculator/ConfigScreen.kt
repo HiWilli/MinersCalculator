@@ -333,13 +333,13 @@ fun SystemFilter(state: AppState) {
 fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
     var query by remember { mutableStateOf("") }
     val list = Catalog.ores.filter { if (ship.gemsOnly) it.method != MineMethod.SHIP else true }
-        .filter { query.isBlank() || it.name.contains(query, true) }
+        .filter { OreSearch.matches(it, query) }
         .sortedWith(compareByDescending<Ore> { it.rarity.rank }.thenBy { it.name })
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Готово") } },
         title = { Text("Руды и минералы") },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, placeholder = { Text("Iron, Железо, Айрон", color = Nyx.Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                     list.forEach { o ->
                         val on = o.id in state.selectedOres
@@ -347,7 +347,10 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
                             Checkbox(checked = on, onCheckedChange = { state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id })
                             GearGlyph(Gear.ROCK, rarityColor(o.rarity), o.id.hashCode()); Spacer(Modifier.width(6.dp))
                             Column {
-                                Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
+                                Row(verticalAlignment = Alignment.Bottom) {
+                                    Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
+                                    OreSearch.ruName(o)?.let { Text("  $it", color = Nyx.Muted, fontSize = 12.sp) }
+                                }
                                 Small("${o.rarity.title} · ${o.method.title}" +
                                     (o.priceText?.let { " · $it" } ?: ""))
                             }
