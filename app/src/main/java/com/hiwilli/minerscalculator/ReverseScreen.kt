@@ -1,5 +1,6 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -30,7 +31,8 @@ fun ReverseScreen(state: AppState) {
         value = if (mass == null || resist == null || mass <= 0) emptyList()
         else withContext(Dispatchers.Default) { Mining.reverse(mass, resist, instab, state.crew, state.allowCraft, state.safety) }
     }
-    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+    val hideKb = rememberHideKeyboard()
+    LazyColumn(Modifier.fillMaxSize().hideKeyboardOnScroll().padding(horizontal = 8.dp)) {
         item {
             SectionCard("Параметры камня со скана") {
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -38,11 +40,12 @@ fun ReverseScreen(state: AppState) {
                     Spacer(Modifier.width(6.dp))
                     NumField("Сопротивление, %", state.revResist, Modifier.weight(1f)) { state.revResist = it }
                     Spacer(Modifier.width(6.dp))
-                    NumField("Нестабильность", state.revInstab, Modifier.weight(1f)) { state.revInstab = it }
+                    NumField("Нестабильность", state.revInstab, Modifier.weight(1f), last = true) { state.revInstab = it }
                 }
                 val shipOres = Catalog.ores.filter { it.method == MineMethod.SHIP }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Picker("Руда: ", listOf<Ore?>(null) + shipOres, shipOres.firstOrNull { it.id == state.revOre }, { it?.name ?: "не важно" }) { o ->
+                        hideKb()
                         state.revOre = o?.id ?: ""
                         if (o != null) { state.revResist = (o.rockResist * 100).roundToInt().toString(); state.revInstab = o.rockInstab.toString() }
                     }
@@ -64,9 +67,11 @@ fun ReverseScreen(state: AppState) {
 }
 
 @Composable
-fun NumField(label: String, value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+fun NumField(label: String, value: String, modifier: Modifier = Modifier, last: Boolean = false, onChange: (String) -> Unit) {
+    // «Далее» переводит к следующему полю, на последнем «Готово» убирает клавиатуру.
     OutlinedTextField(value, onChange, modifier, label = { Text(label, fontSize = 11.sp) }, singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), textStyle = LocalTextStyle.current.copy(fontSize = 15.sp))
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = if (last) ImeAction.Done else ImeAction.Next),
+        keyboardActions = hideKeyboardActions(), textStyle = LocalTextStyle.current.copy(fontSize = 15.sp))
 }
 
 @Composable

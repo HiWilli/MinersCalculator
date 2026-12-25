@@ -1,5 +1,7 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.style.TextOverflow
@@ -339,8 +341,9 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
         title = { Text("Руды и минералы") },
         text = {
             Column {
-                OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, placeholder = { Text("Iron, Железо, Айрон", color = Nyx.Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, placeholder = { Text("Iron, Железо, Айрон", color = Nyx.Muted) }, singleLine = true, modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = hideKeyboardActions())
+                Column(Modifier.heightIn(max = 420.dp).hideKeyboardOnScroll().verticalScroll(rememberScrollState())) {
                     list.forEach { o ->
                         val on = o.id in state.selectedOres
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {

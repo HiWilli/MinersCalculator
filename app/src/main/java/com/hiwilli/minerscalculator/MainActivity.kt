@@ -40,13 +40,14 @@ fun App() {
         state.revMass, state.revResist, state.revInstab, state.revOre, state.overrides.toMap()) { state.save() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
+        val hideKb = rememberHideKeyboard()
         // Вкладки: светлее фона, подсветка выбранной и яркий индикатор — сразу видно, что это вкладки.
         ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 0.dp, containerColor = Nyx.Panel2, contentColor = Nyx.Atmos,
             indicator = { pos -> TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(pos[state.tab]), width = 64.dp, height = 3.dp, color = Nyx.AtmosGlow) },
             divider = { HorizontalDivider(color = Nyx.Atmos.copy(alpha = 0.35f)) }) {
             tabs.forEachIndexed { i, t ->
                 val sel = state.tab == i
-                Tab(selected = sel, onClick = { state.tab = i }, selectedContentColor = Color.White, unselectedContentColor = Nyx.Muted,
+                Tab(selected = sel, onClick = { hideKb(); state.tab = i }, selectedContentColor = Color.White, unselectedContentColor = Nyx.Muted,
                     modifier = Modifier.background(if (sel) Nyx.Atmos.copy(alpha = 0.18f) else Color.Transparent),
                     text = { Text(t.uppercase(), fontSize = 13.sp, letterSpacing = 1.2.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold) })
             }

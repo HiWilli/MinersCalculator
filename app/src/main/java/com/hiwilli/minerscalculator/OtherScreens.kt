@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,7 +52,7 @@ fun SignatureTableScreen(state: AppState) {
     val all = showAll || mine.isEmpty()
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 6.dp)) {
         val wide = maxWidth > 600.dp
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(Modifier.fillMaxSize().hideKeyboardOnScroll().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 ScanField(input, Modifier.weight(1f)) { input = it }
                 Spacer(Modifier.width(6.dp))
@@ -87,7 +88,8 @@ private fun ScanField(value: String, modifier: Modifier = Modifier, onChange: (S
             if (value.isEmpty()) Text("Сигнатура", fontSize = 15.sp, color = Nyx.Muted)
             BasicTextField(value, { v -> onChange(v.filter { it.isDigit() }.take(7)) }, singleLine = true,
                 textStyle = TextStyle(fontSize = 17.sp, color = Nyx.Text, fontFamily = Exo2, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp),
-                cursorBrush = SolidColor(Nyx.Atmos), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                cursorBrush = SolidColor(Nyx.Atmos), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = hideKeyboardActions(), modifier = Modifier.fillMaxWidth())
         }
         if (value.isNotEmpty()) Text("✕", Modifier.clickable { onChange("") }.padding(horizontal = 12.dp, vertical = 8.dp), color = Nyx.Muted)
     }
@@ -123,7 +125,8 @@ fun SignatureDialog(state: AppState, onClose: () -> Unit) {
         text = {
             Column {
                 OutlinedTextField(text, { text = it }, label = { Text("Сигнатура со скана") }, singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done), keyboardActions = hideKeyboardActions(),
+                    modifier = Modifier.fillMaxWidth())
                 Spacer(Modifier.height(6.dp))
                 Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) { if (v != null) SignatureMatches(state, v) }
             }
