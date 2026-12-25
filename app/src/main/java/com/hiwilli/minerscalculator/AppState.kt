@@ -27,6 +27,8 @@ class AppState(private val ctx: Context) {
     var tab by mutableStateOf(prefs.getInt("tab", 0))
     var showSignature by mutableStateOf(false)
     var podCrafted by mutableStateOf(prefs.getBoolean("pod", false))
+    /** Не гасить экран, пока приложение открыто (по умолчанию включено). */
+    var keepScreenOn by mutableStateOf(prefs.getBoolean("screenOn", true))
 
     // обратный режим
     var revMass by mutableStateOf(prefs.getString("revMass", "25")!!)
@@ -71,7 +73,7 @@ class AppState(private val ctx: Context) {
             .putString("ores", selectedOres.joinToString(","))
             .putString("systems", systems.joinToString(",") { it.name })
             .putBoolean("craft", allowCraft).putBoolean("safety", safety).putInt("tab", tab)
-            .putBoolean("pod", podCrafted).putString("priority", priority.name)
+            .putBoolean("pod", podCrafted).putString("priority", priority.name).putBoolean("screenOn", keepScreenOn)
             .putString("revMass", revMass).putString("revResist", revResist).putString("revInstab", revInstab).putString("revOre", revOre)
             .putString("overrides", o.toString())
             .apply()

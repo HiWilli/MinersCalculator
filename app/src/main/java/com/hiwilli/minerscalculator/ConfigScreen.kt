@@ -67,6 +67,7 @@ fun ConfigScreen(state: AppState) {
         }
         if (ores.isNotEmpty()) item { LocationsCard(state, ores) }
         if (!ship.gemsOnly) item { PriorityCard(state) }
+        item { ScreenCard(state) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 
@@ -457,5 +458,22 @@ fun PriorityCard(state: AppState) {
 private fun EditorHead(gear: Gear, text: String) {
     Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
         GearGlyph(gear); Spacer(Modifier.width(6.dp)); Text(text, color = gear.tint(), fontSize = 13.sp)
+    }
+}
+
+/** Подвал «Подбора»: не гасить экран во время добычи. */
+@Composable
+fun ScreenCard(state: AppState) {
+    SectionCard("Экран") {
+        Row(Modifier.fillMaxWidth().toggleable(value = state.keepScreenOn, role = Role.Switch) { state.keepScreenOn = it },
+            verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f)) {
+                Text("Не гасить экран", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                Small("Пока приложение открыто, телефон не уходит в сон — удобно держать рядом во время добычи.")
+            }
+            Switch(checked = state.keepScreenOn, onCheckedChange = null,
+                colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = Nyx.Atmos, uncheckedThumbColor = Nyx.Muted,
+                    uncheckedTrackColor = Nyx.Panel2, uncheckedBorderColor = Nyx.Line))
+        }
     }
 }

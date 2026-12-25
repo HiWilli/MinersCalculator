@@ -37,7 +37,13 @@ fun App() {
     val state = remember { AppState(ctx) }
     // сохраняем при любом изменении
     LaunchedEffect(state.priority, state.shipId, state.crew, state.selectedOres, state.systems, state.allowCraft, state.safety, state.tab, state.podCrafted,
-        state.revMass, state.revResist, state.revInstab, state.revOre, state.overrides.toMap()) { state.save() }
+        state.revMass, state.revResist, state.revInstab, state.revOre, state.overrides.toMap(), state.keepScreenOn) { state.save() }
+    // Экран не гаснет, пока приложение на переднем плане (настройка в подвале «Подбора»).
+    val view = androidx.compose.ui.platform.LocalView.current
+    DisposableEffect(state.keepScreenOn) {
+        view.keepScreenOn = state.keepScreenOn
+        onDispose { view.keepScreenOn = false }
+    }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         val hideKb = rememberHideKeyboard()
