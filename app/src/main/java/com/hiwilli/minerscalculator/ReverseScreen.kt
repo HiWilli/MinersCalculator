@@ -47,10 +47,11 @@ fun ReverseScreen(state: AppState) {
                         if (o != null) { state.revResist = (o.rockResist * 100).roundToInt().toString(); state.revInstab = o.rockInstab.toString() }
                     }
                     Spacer(Modifier.width(6.dp))
-                    Small("выбор руды подставит типичные сопротивление и нестабильность")
+                    Small("выбор руды подставит значения по умолчанию")
                 }
-                Small("Экипаж: ${state.crew} (переключатель вверху). Для MOLE по камню работают ${Catalog.ship("mole").activeLasers(state.crew)} лазера; " +
-                    "для Prospector/Golem при экипаже > 1 считается группа кораблей.")
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CrewSelector(state) }
+                Small("Для MOLE по камню работают ${Catalog.ship("mole").activeLasers(state.crew)} лазера; " +
+                    "для Prospector и Golem при экипаже больше 1 считается группа кораблей.")
             }
         }
         item { CurrentConfigCheck(state, mass, resist, instab) }

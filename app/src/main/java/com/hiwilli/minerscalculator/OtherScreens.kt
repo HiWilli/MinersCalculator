@@ -71,10 +71,7 @@ fun SignatureTableScreen(state: AppState) {
                 // Выбранные руды — одна компактная таблица на экран.
                 SigTable(mine, byOreColumns = !wide)
                 Spacer(Modifier.height(6.dp))
-                mine.forEach { o ->
-                    Small("${o.name}: камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" + (o.cluster?.let { " · обычно $it камн." } ?: "") +
-                        (o.priceText?.let { " · $it" } ?: "") + (o.signatureNote?.let { " · $it" } ?: ""), Nyx.Muted)
-                }
+                mine.filter { it.signatureNote != null }.forEach { o -> Small("${o.name}: ${o.signatureNote}", Nyx.Muted) }
                 Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
             }
         }
@@ -144,7 +141,7 @@ fun SignatureMatches(state: AppState, v: Int) {
         Text("${m.names.joinToString(" / ")} — ${m.count} " + rocksWord(m.count) + " (база ${m.base})", fontWeight = FontWeight.Bold, fontSize = 15.sp,
             color = m.ores.firstOrNull()?.let { rarityColor(it.rarity) } ?: MaterialTheme.colorScheme.onSurface)
         m.ores.forEach { o ->
-            Small("${o.rarity.title}, ${o.method.title}, типичный камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" +
+            Small("${o.rarity.title}, ${o.method.title}" +
                 (if (o.id in state.selectedOres) " · есть в вашем списке" else ""))
             OreVerdict(state, ship, plans, o)
         }

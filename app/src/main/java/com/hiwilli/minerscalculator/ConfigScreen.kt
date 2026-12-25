@@ -38,6 +38,7 @@ fun ConfigScreen(state: AppState) {
     }
 
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+        item { ShipCrewHeader(state) }
         item {
             SectionCard("Руды и минералы") {
                 FlowRow {
@@ -97,7 +98,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
         p.goal?.let { g ->
             p.note?.let { Small(it, Nyx.Peach) }
             Small("Задача: ${p.variant.aim}", MaterialTheme.colorScheme.secondary)
-            Small("Для: " + g.ores.joinToString { it.name } + " — типичный камень до ${(g.resist * 100).roundToInt()}% сопротивления, нестабильность ${g.instab}")
+            Small("Для: " + g.ores.joinToString { it.name })
             Small("Гаджет: " + Mining.gadgetAdvice(g))
         }
         val pw = Mining.power(s)
@@ -181,8 +182,7 @@ fun OreVerdict(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>, o: O
         (if (ship.turrets > 1) "турель ${own.index + 1}: " else "") + "до ${Mining.fmt1(lim)} т, с Sabir до ${Mining.fmt1(limS)} т"
     }
     val opt = plans.any { it.goal?.profile == prof } || ship.turrets == 1
-    Small("• ${o.name} (${o.rarity.title}): типичный камень ${(o.rockResist * 100).roundToInt()}%" + (if (o.rockEstimated) "~" else "") +
-        " / ${o.rockInstab} — $line" + if (opt) "" else " (не оптимальная турель)",
+    Small("• ${o.name} (${o.rarity.title}): $line" + if (opt) "" else " (не оптимальная турель)",
         if (opt) MaterialTheme.colorScheme.onSurface else Warn)
 }
 
@@ -341,7 +341,7 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
                             Checkbox(checked = on, onCheckedChange = { state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id })
                             Column {
                                 Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
-                                Small("${o.rarity.title} · ${o.method.title} · камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" +
+                                Small("${o.rarity.title} · ${o.method.title}" +
                                     (o.priceText?.let { " · $it" } ?: ""))
                             }
                         }

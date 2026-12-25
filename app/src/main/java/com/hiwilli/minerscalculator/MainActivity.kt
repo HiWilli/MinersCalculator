@@ -5,9 +5,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.*
+import androidx.compose.material3.TabRowDefaults.tabIndicatorOffset
+import androidx.compose.foundation.background
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Radar
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -28,7 +29,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private val tabs = listOf("Подбор", "Камень", "Сигнатуры", "Локации", "Справочник")
+private val tabs = listOf("Подбор", "Сигнатуры", "Камень", "Локации", "Справочник")
 
 @Composable
 fun App() {
@@ -39,45 +40,37 @@ fun App() {
         state.revMass, state.revResist, state.revInstab, state.revOre, state.overrides.toMap()) { state.save() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-        TopControls(state)
-        ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 4.dp, containerColor = Color.Transparent, contentColor = Nyx.Atmos,
-            divider = { HorizontalDivider(color = Nyx.Line) }) {
+        // Вкладки: светлее фона, подсветка выбранной и яркий индикатор — сразу видно, что это вкладки.
+        ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 0.dp, containerColor = Nyx.Panel2, contentColor = Nyx.Atmos,
+            indicator = { pos -> TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(pos[state.tab]), width = 64.dp, height = 3.dp, color = Nyx.AtmosGlow) },
+            divider = { HorizontalDivider(color = Nyx.Atmos.copy(alpha = 0.35f)) }) {
             tabs.forEachIndexed { i, t ->
-                Tab(selected = state.tab == i, onClick = { state.tab = i }, selectedContentColor = Nyx.AtmosGlow, unselectedContentColor = Nyx.Muted,
-                    text = { Text(t.uppercase(), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold) })
+                val sel = state.tab == i
+                Tab(selected = sel, onClick = { state.tab = i }, selectedContentColor = Color.White, unselectedContentColor = Nyx.Muted,
+                    modifier = Modifier.background(if (sel) Nyx.Atmos.copy(alpha = 0.18f) else Color.Transparent),
+                    text = { Text(t.uppercase(), fontSize = 13.sp, letterSpacing = 1.2.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold) })
             }
         }
         Box(Modifier.weight(1f)) {
             when (state.tab) {
                 0 -> ConfigScreen(state)
-                1 -> ReverseScreen(state)
-                2 -> SignatureTableScreen(state)
+                1 -> SignatureTableScreen(state)
+                2 -> ReverseScreen(state)
                 3 -> LocationsScreen(state)
                 else -> CatalogScreen(state)
             }
         }
     }
-    if (state.showSignature) SignatureDialog(state) { state.showSignature = false }
 }
 
 @Composable
-fun TopControls(state: AppState) {
+fun ShipCrewHeader(state: AppState) {
     var menu by remember { mutableStateOf(false) }
-    Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Picker("", Catalog.ships, state.ship, { it.name }) { state.shipId = it.id }
         Spacer(Modifier.width(6.dp))
-        Text("Экипаж:", fontSize = 13.sp)
-        Spacer(Modifier.width(4.dp))
-        SingleChoiceSegmentedButtonRow(Modifier.width(168.dp).height(36.dp)) {
-            (1..4).forEach { n ->
-                SegmentedButton(selected = state.crew == n, onClick = { state.crew = n },
-                    shape = SegmentedButtonDefaults.itemShape(n - 1, 4), icon = {},
-                    colors = SegmentedButtonDefaults.colors(activeContainerColor = Nyx.Atmos.copy(alpha = 0.45f), activeContentColor = Color.White,
-                        inactiveContainerColor = Nyx.Panel2, inactiveContentColor = Nyx.Text, activeBorderColor = Nyx.Atmos, inactiveBorderColor = Nyx.Line)) { Text("$n", fontSize = 13.sp) }
-            }
-        }
+        CrewSelector(state)
         Spacer(Modifier.weight(1f))
-        IconButton(onClick = { state.showSignature = true }) { Icon(Icons.Filled.Radar, "Сигнатура", tint = Accent) }
         Box {
             IconButton(onClick = { menu = true }) { Icon(Icons.Filled.MoreVert, "Настройки") }
             DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
@@ -95,4 +88,19 @@ fun TopControls(state: AppState) {
         else -> null
     }
     note?.let { Small(it, Warn); Spacer(Modifier.height(2.dp)) }
+}
+
+/** Переключатель экипажа 1–4 (в «Подборе» и в «Камне»). */
+@Composable
+fun CrewSelector(state: AppState) {
+    Text("Экипаж:", fontSize = 13.sp)
+    Spacer(Modifier.width(4.dp))
+    SingleChoiceSegmentedButtonRow(Modifier.width(168.dp).height(36.dp)) {
+        (1..4).forEach { n ->
+            SegmentedButton(selected = state.crew == n, onClick = { state.crew = n },
+                shape = SegmentedButtonDefaults.itemShape(n - 1, 4), icon = {},
+                colors = SegmentedButtonDefaults.colors(activeContainerColor = Nyx.Atmos.copy(alpha = 0.45f), activeContentColor = Color.White,
+                    inactiveContainerColor = Nyx.Panel2, inactiveContentColor = Nyx.Text, activeBorderColor = Nyx.Atmos, inactiveBorderColor = Nyx.Line)) { Text("$n", fontSize = 13.sp) }
+        }
+    }
 }
