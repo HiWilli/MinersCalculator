@@ -29,11 +29,11 @@ fun rarityColor(r: Rarity) = when (r) {
 }
 
 @Composable
-fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+fun SectionCard(title: String, modifier: Modifier = Modifier, leading: @Composable (() -> Unit)? = null, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     Box(modifier.fillMaxWidth().padding(vertical = 5.dp).background(Nyx.Panel.copy(alpha = 0.92f)).hudFrame()) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Box(Modifier.size(width = 3.dp, height = 14.dp).background(Nyx.Atmos))
+                if (leading != null) leading() else Box(Modifier.size(width = 3.dp, height = 14.dp).background(Nyx.Atmos))
                 Spacer(Modifier.width(8.dp))
                 Text(title.uppercase(), fontWeight = FontWeight.SemiBold, color = Nyx.AtmosGlow, fontSize = 13.sp, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
                 trailing?.invoke()
@@ -93,7 +93,12 @@ fun ItemInfoDialog(item: Item, onClose: () -> Unit) {
         is Item.GL -> Triple(item.laser.name + " (S0)", listOf("Техника: ${item.laser.vehicle}") + item.laser.stats, item.laser.source)
     }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
-        title = { Text(title, fontSize = 18.sp) },
+        title = {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                item.gear()?.let { GearGlyph(it); Spacer(Modifier.width(8.dp)) }
+                Text(title, fontSize = 18.sp)
+            }
+        },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 stats.forEach { Small(it, MaterialTheme.colorScheme.onSurface) }

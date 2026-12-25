@@ -43,7 +43,7 @@ fun ConfigScreen(state: AppState) {
             SectionCard("Руды и минералы") {
                 FlowRow {
                     ores.forEach { o ->
-                        Tag("${o.name} ✕", rarityColor(o.rarity).copy(alpha = 0.55f)) { state.selectedOres = state.selectedOres - o.id }
+                        GearChip("${o.name} ✕", Gear.ROCK, rarityColor(o.rarity), seed = o.id.hashCode()) { state.selectedOres = state.selectedOres - o.id }
                     }
                     Tag("＋ добавить", Accent.copy(alpha = 0.7f)) { pickOres = true }
                 }
@@ -90,10 +90,10 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
         TextButton(onClick = onEdit) { Text("Изменить", fontSize = 13.sp) }
     }) {
         FlowRow(verticalArrangement = Arrangement.Center) {
-            Tag("${s.laser.name}" + (s.quality?.let { " (крафт q$it)" } ?: ""), Accent.copy(alpha = 0.55f)) { onInfo(Item.L(s.laser)) }
-            s.modules.forEach { m -> Tag(m.name + if (m.active) " ⚡" else "", MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)) { onInfo(Item.M(m)) } }
-            repeat(s.laser.slots - s.modules.size) { Tag("пустой слот", Nyx.Muted.copy(alpha = 0.35f)) }
-            p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
+            GearChip("${s.laser.name}" + (s.quality?.let { " (крафт q$it)" } ?: ""), Gear.LASER) { onInfo(Item.L(s.laser)) }
+            s.modules.forEach { m -> GearChip(m.name + if (m.active) " ⚡" else "", m.gear()) { onInfo(Item.M(m)) } }
+            repeat(s.laser.slots - s.modules.size) { GearChip("пустой слот", Gear.EMPTY) }
+            p.gadget?.let { g -> GearChip(g.name, Gear.GADGET) { onInfo(Item.G(g)) } }
         }
         p.goal?.let { g ->
             p.note?.let { Small(it, Nyx.Peach) }
@@ -190,9 +190,9 @@ fun OreVerdict(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>, o: O
 fun PodCard(state: AppState, ship: Ship, onInfo: (Item) -> Unit) {
     SectionCard("Ёмкости для руды") {
         Column {
-            Tag("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", if (!state.podCrafted) Good.copy(alpha = 0.5f) else Nyx.Muted.copy(alpha = 0.35f)) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
+            GearChip("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", Gear.POD, if (!state.podCrafted) Good else Nyx.Muted) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
             ship.craftedPod?.let { cp ->
-                Tag("${cp.name}: ${cp.capacityTotal} SCU (крафт)", if (state.podCrafted) Good.copy(alpha = 0.5f) else Nyx.Muted.copy(alpha = 0.35f)) { state.podCrafted = true; onInfo(Item.P(cp)) }
+                GearChip("${cp.name}: ${cp.capacityTotal} SCU (крафт)", Gear.POD, if (state.podCrafted) Good else Nyx.Muted) { state.podCrafted = true; onInfo(Item.P(cp)) }
             }
         }
         ship.craftedPod?.let { Small("Крафтовые поды: ${it.podsText}. Нажмите, чтобы увидеть рецепт и чертёж.") }
@@ -207,7 +207,7 @@ fun GemsCard(state: AppState, ship: Ship) {
     SectionCard("${ship.name}: самоцветы") {
         ship.notes.forEach { Small(it) }
         Spacer(Modifier.height(4.dp))
-        Tag(laser.name + " · " + priceLabel(laser.source, false), Accent.copy(alpha = 0.55f)) { info = Item.GL(laser) }
+        GearChip(laser.name, Gear.LASER) { info = Item.GL(laser) }
         laser.stats.forEach { Small(it) }
         if (ship.id == "roc_ds") Small(if (state.crew >= 2) "Экипаж ${state.crew}: водитель держит машину, оператор работает турелью — добыча без пересадок." else "Соло: машину нужно поставить и пересесть в турель.", Warn)
         Spacer(Modifier.height(4.dp))
@@ -303,7 +303,10 @@ fun LocationsCard(state: AppState, ores: List<Ore>) {
         SystemFilter(state)
         ores.forEach { o ->
             val locs = o.locations.filter { it.system in state.effectiveSystems }
-            Text(o.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                GearGlyph(Gear.ROCK, rarityColor(o.rarity), o.id.hashCode()); Spacer(Modifier.width(6.dp))
+                Text(o.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
+            }
             if (locs.isEmpty()) Small("  нет в выбранных системах")
             locs.forEach { Small("  ${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: "")) }
         }
@@ -339,6 +342,7 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
                         val on = o.id in state.selectedOres
                         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
                             Checkbox(checked = on, onCheckedChange = { state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id })
+                            GearGlyph(Gear.ROCK, rarityColor(o.rarity), o.id.hashCode()); Spacer(Modifier.width(6.dp))
                             Column {
                                 Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
                                 Small("${o.rarity.title} · ${o.method.title}" +
@@ -370,7 +374,7 @@ fun TurretEditor(ship: Ship, plan: Mining.TurretPlan, onClose: () -> Unit, onSav
         title = { Text(if (ship.turrets > 1) "Турель ${plan.index + 1}" else "Лазер", fontSize = 18.sp) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text("Лазер (S${ship.laserSize})", color = Accent, fontSize = 13.sp)
+                EditorHead(Gear.LASER, "Лазер (S${ship.laserSize})")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Picker("", Catalog.lasersOfSize(ship.laserSize), laser, { it.name + " · " + priceLabel(it.source, it.id in ship.defaultLasers) }) {
                         laserId = it.id; mods = mods.take(it.slots); if (!it.source.craftable) crafted = false
@@ -383,7 +387,7 @@ fun TurretEditor(ship: Ship, plan: Mining.TurretPlan, onClose: () -> Unit, onSav
                     }
                     if (crafted) Slider(quality, { quality = it }, valueRange = 0f..1000f, steps = 19)
                 }
-                Text("Модули (${laser.slots} слота)", color = Accent, fontSize = 13.sp)
+                EditorHead(Gear.MODULE, "Модули (${laser.slots} слота)")
                 if (laser.slots == 0) Small("У этого лазера нет слотов модулей.")
                 slots.forEachIndexed { i, cur ->
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -394,7 +398,7 @@ fun TurretEditor(ship: Ship, plan: Mining.TurretPlan, onClose: () -> Unit, onSav
                         cur?.let { id -> TextButton(onClick = { info = Item.M(Catalog.module(id)) }) { Text("ⓘ") } }
                     }
                 }
-                Text("Гаджет на камень", color = Accent, fontSize = 13.sp)
+                EditorHead(Gear.GADGET, "Гаджет на камень")
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Picker("", listOf<Gadget?>(null) + Catalog.gadgets, gadget?.let { Catalog.gadget(it) }, { it?.let { g -> g.name + " · " + priceLabel(g.source, false) } ?: "без гаджета" }) { gadget = it?.id }
                     gadget?.let { id -> TextButton(onClick = { info = Item.G(Catalog.gadget(id)) }) { Text("ⓘ") } }
@@ -431,5 +435,12 @@ fun PriorityCard(state: AppState) {
             }
         }
         Small("Ручные замены в турелях не меняются — нажмите «Изменить» → «Авто», чтобы применить приоритет.", Nyx.Muted)
+    }
+}
+
+@Composable
+private fun EditorHead(gear: Gear, text: String) {
+    Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+        GearGlyph(gear); Spacer(Modifier.width(6.dp)); Text(text, color = gear.tint(), fontSize = 13.sp)
     }
 }

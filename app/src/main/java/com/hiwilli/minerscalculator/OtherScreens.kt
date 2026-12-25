@@ -138,8 +138,11 @@ fun SignatureMatches(state: AppState, v: Int) {
     val plans = remember(state.shipId, state.selectedOres, state.crew, state.allowCraft, state.overrides.toMap()) { state.plans() }
     if (matches.isEmpty()) Small("Совпадений нет. Проверьте число: сигнатура = база × число камней.", Warn)
     matches.forEach { m ->
-        Text("${m.names.joinToString(" / ")} — ${m.count} " + rocksWord(m.count) + " (база ${m.base})", fontWeight = FontWeight.Bold, fontSize = 15.sp,
-            color = m.ores.firstOrNull()?.let { rarityColor(it.rarity) } ?: MaterialTheme.colorScheme.onSurface)
+        val c = m.ores.firstOrNull()?.let { rarityColor(it.rarity) } ?: MaterialTheme.colorScheme.onSurface
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            GearGlyph(Gear.ROCK, c, m.base); Spacer(Modifier.width(6.dp))
+            Text("${m.names.joinToString(" / ")} — ${m.count} " + rocksWord(m.count) + " (база ${m.base})", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = c)
+        }
         m.ores.forEach { o ->
             Small("${o.rarity.title}, ${o.method.title}" +
                 (if (o.id in state.selectedOres) " · есть в вашем списке" else ""))
@@ -174,7 +177,7 @@ fun LocationsScreen(state: AppState) {
         items(ores) { o ->
             val locs = o.locations.filter { it.system in state.effectiveSystems }
             if (locs.isEmpty()) return@items
-            SectionCard(o.name) {
+            SectionCard(o.name, leading = { GearGlyph(Gear.ROCK, rarityColor(o.rarity), o.id.hashCode()) }) {
                 Small("${o.rarity.title} · ${o.method.title} · ${o.deposit.title}" + (o.priceText?.let { " · $it" } ?: "") +
                     (o.recipes?.let { " · рецептов: $it" } ?: ""))
                 locs.forEach { Small("${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: ""), MaterialTheme.colorScheme.onSurface) }
@@ -200,29 +203,29 @@ fun CatalogScreen(state: AppState) {
             item {
                 SectionCard("Лазеры S$size") {
                     Catalog.lasersOfSize(size).forEach { l ->
-                        CatalogRow(l.name, "${l.maxPower.toInt()} · сопр. ${Mining.pct(l.resist)} · окно ${Mining.pct(l.window)} · слотов ${l.slots} · " + priceLabel(l.source, false)) { info = Item.L(l) }
+                        CatalogRow(l.name, gear = Gear.LASER, sub = "${l.maxPower.toInt()} · сопр. ${Mining.pct(l.resist)} · окно ${Mining.pct(l.window)} · слотов ${l.slots} · " + priceLabel(l.source, false)) { info = Item.L(l) }
                     }
                 }
             }
         }
         item {
             SectionCard("Лазеры S0 (наземная техника)") {
-                Catalog.gemLasers.forEach { g -> CatalogRow(g.name, g.vehicle + " · " + priceLabel(g.source, false)) { info = Item.GL(g) } }
+                Catalog.gemLasers.forEach { g -> CatalogRow(g.name, gear = Gear.LASER, sub = g.vehicle + " · " + priceLabel(g.source, false)) { info = Item.GL(g) } }
             }
         }
         item {
             SectionCard("Модули") {
-                Catalog.modules.forEach { m -> CatalogRow(m.name + if (m.active) " ⚡" else "", moduleStats(m).first() + " · " + priceLabel(m.source, false)) { info = Item.M(m) } }
+                Catalog.modules.forEach { m -> CatalogRow(m.name + if (m.active) " ⚡" else "", gear = m.gear(), sub = moduleStats(m).first() + " · " + priceLabel(m.source, false)) { info = Item.M(m) } }
             }
         }
         item {
             SectionCard("Гаджеты") {
-                Catalog.gadgets.forEach { g -> CatalogRow(g.name, gadgetStats(g).first() + " · " + priceLabel(g.source, false)) { info = Item.G(g) } }
+                Catalog.gadgets.forEach { g -> CatalogRow(g.name, gear = Gear.GADGET, sub = gadgetStats(g).first() + " · " + priceLabel(g.source, false)) { info = Item.G(g) } }
             }
         }
         item {
             SectionCard("Ёмкости для руды (крафт)") {
-                Catalog.ships.mapNotNull { it.craftedPod }.distinctBy { it.name }.forEach { p -> CatalogRow(p.name, "${p.podsText} · только крафт") { info = Item.P(p) } }
+                Catalog.ships.mapNotNull { it.craftedPod }.distinctBy { it.name }.forEach { p -> CatalogRow(p.name, gear = Gear.POD, sub = "${p.podsText} · только крафт") { info = Item.P(p) } }
             }
         }
         item {
@@ -240,9 +243,12 @@ fun CatalogScreen(state: AppState) {
 }
 
 @Composable
-private fun CatalogRow(name: String, sub: String, onClick: () -> Unit) {
-    Column(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp)) {
-        Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        Small(sub)
+private fun CatalogRow(name: String, sub: String, gear: Gear? = null, onClick: () -> Unit) {
+    Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 3.dp)) {
+        if (gear != null) { GearGlyph(gear, modifier = Modifier.padding(top = 2.dp)); Spacer(Modifier.width(8.dp)) }
+        Column {
+            Text(name, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = gear?.tint() ?: Nyx.Text)
+            Small(sub)
+        }
     }
 }

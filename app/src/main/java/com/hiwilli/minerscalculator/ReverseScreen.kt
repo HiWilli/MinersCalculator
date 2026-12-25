@@ -117,9 +117,9 @@ fun ReverseCard(r: Mining.ReverseResult, mass: Double, onInfo: (Item) -> Unit) {
 @Composable
 fun OptionLine(o: Mining.Option, onInfo: (Item) -> Unit) {
     FlowRow {
-        Tag((if (o.lasers > 1) "${o.lasers} × " else "") + o.setup.laser.name, Accent.copy(alpha = 0.55f)) { onInfo(Item.L(o.setup.laser)) }
-        o.setup.modules.forEach { m -> Tag(m.name + if (m.active) " ⚡" else "", MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)) { onInfo(Item.M(m)) } }
-        o.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
+        GearChip((if (o.lasers > 1) "${o.lasers} × " else "") + o.setup.laser.name, Gear.LASER) { onInfo(Item.L(o.setup.laser)) }
+        o.setup.modules.forEach { m -> GearChip(m.name + if (m.active) " ⚡" else "", m.gear()) { onInfo(Item.M(m)) } }
+        o.gadget?.let { g -> GearChip(g.name, Gear.GADGET) { onInfo(Item.G(g)) } }
     }
     Small("Предел ${Mining.fmt1(o.limitTons)} т · стоимость ${Mining.money(o.price)} aUEC" +
         (o.instabEff?.let { " · нестабильность ≈ ${it.roundToInt()}" } ?: "") + " · мин. масса ≈ ${Mining.fmt1(o.minMassTons)} т")
