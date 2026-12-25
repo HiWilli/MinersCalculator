@@ -47,17 +47,28 @@ fun App() {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         val hideKb = rememberHideKeyboard()
+        // Три быстрых нажатия на «Справочник» — окно с номером версии.
+        var taps by remember { mutableStateOf(listOf<Long>()) }
+        var showVersion by remember { mutableStateOf(false) }
         // Вкладки: светлее фона, подсветка выбранной и яркий индикатор — сразу видно, что это вкладки.
         ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 0.dp, containerColor = Nyx.Panel2, contentColor = Nyx.Atmos,
             indicator = { pos -> TabRowDefaults.PrimaryIndicator(Modifier.tabIndicatorOffset(pos[state.tab]), width = 64.dp, height = 3.dp, color = Nyx.AtmosGlow) },
             divider = { HorizontalDivider(color = Nyx.Atmos.copy(alpha = 0.35f)) }) {
             tabs.forEachIndexed { i, t ->
                 val sel = state.tab == i
-                Tab(selected = sel, onClick = { hideKb(); state.tab = i }, selectedContentColor = Color.White, unselectedContentColor = Nyx.Muted,
+                Tab(selected = sel, onClick = {
+                    hideKb(); state.tab = i
+                    if (t == "Справочник") {
+                        val now = System.currentTimeMillis()
+                        taps = (taps + now).filter { now - it < 1500 }
+                        if (taps.size >= 3) { taps = emptyList(); showVersion = true }
+                    } else taps = emptyList()
+                }, selectedContentColor = Color.White, unselectedContentColor = Nyx.Muted,
                     modifier = Modifier.background(if (sel) Nyx.Atmos.copy(alpha = 0.18f) else Color.Transparent),
                     text = { Text(t.uppercase(), fontSize = 13.sp, letterSpacing = 1.2.sp, fontWeight = if (sel) FontWeight.Bold else FontWeight.SemiBold) })
             }
         }
+        if (showVersion) VersionDialog { showVersion = false }
         Box(Modifier.weight(1f)) {
             when (state.tab) {
                 0 -> ConfigScreen(state)
@@ -110,4 +121,21 @@ fun CrewSelector(state: AppState) {
                     inactiveContainerColor = Nyx.Panel2, inactiveContentColor = Nyx.Text, activeBorderColor = Nyx.Atmos, inactiveBorderColor = Nyx.Line)) { Text("$n", fontSize = 13.sp) }
         }
     }
+}
+
+@Composable
+private fun VersionDialog(onClose: () -> Unit) {
+    val ctx = LocalContext.current
+    val info = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0) }.getOrNull() }
+    val code = info?.let { if (android.os.Build.VERSION.SDK_INT >= 28) it.longVersionCode else @Suppress("DEPRECATION") it.versionCode.toLong() }
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
+        title = { Text("SC Miners Calculator") },
+        text = {
+            Column {
+                Text("Версия ${info?.versionName ?: "?"}" + (code?.let { " (сборка $it)" } ?: ""), fontSize = 16.sp, fontWeight = FontWeight.SemiBold, color = Nyx.AtmosGlow)
+                Spacer(Modifier.height(6.dp))
+                Small("Данные: Star Citizen Alpha 5.0")
+                Small("github.com/HiWilli/MinersCalculator")
+            }
+        })
 }
