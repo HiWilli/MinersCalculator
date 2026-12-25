@@ -301,7 +301,8 @@ object Mining {
                 results += ReverseResult(ship, party, best, cheapest, reason)
             }
         }
-        return results.sortedWith(compareBy<ReverseResult>({ it.cheapest == null }, { it.cheapest?.price ?: Int.MAX_VALUE }))
+        // Порядок кораблей как везде в приложении: Prospector, MOLE, Golem (по Catalog.ships); внутри корабля — соло, затем группа.
+        return results.sortedBy { Catalog.ships.indexOf(it.ship) }
     }
 
     // ---------------- Сигнатуры ----------------
