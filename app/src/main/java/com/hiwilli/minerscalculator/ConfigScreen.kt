@@ -2,6 +2,10 @@ package com.hiwilli.minerscalculator
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -220,35 +224,56 @@ fun GemsCard(state: AppState, ship: Ship) {
 
 @Composable
 fun MiniSignatures(ores: List<Ore>) {
-    ores.filter { it.signature != null }.forEach { o ->
-        Text(o.name + " — база ${o.signature}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
-        SigGrid(o.signature!!)
-        Spacer(Modifier.height(4.dp))
-    }
+    val withSig = ores.filter { it.signature != null }
+    BoxWithConstraints(Modifier.fillMaxWidth()) { SigTable(withSig, byOreColumns = maxWidth < 600.dp) }
     ores.filter { it.signature == null }.forEach { Small("${it.name}: ${it.signatureNote}") }
 }
 
+private val numStyle = TextStyle(fontFeatureSettings = "tnum")
+
 /**
- * Сигнатуры для 1–10 камней плитками. Число столбцов зависит от ширины экрана и масштаба шрифта,
- * поэтому числа не наезжают друг на друга и в портретной ориентации.
+ * Компактная таблица сигнатур «руда × число камней».
+ * byOreColumns = true (портрет): руды — столбцы, 1–10 камней — строки; иначе руды — строки, камни — столбцы.
+ * Широкие столбцы не нужны: если не помещается, таблица прокручивается вбок.
  */
 @Composable
-fun SigGrid(base: Int, count: Int = 10) {
-    val fontScale = LocalDensity.current.fontScale
+fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
+    if (ores.isEmpty()) return
+    val rowH = 26.dp
+    val zebra = Nyx.Panel2.copy(alpha = 0.55f)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
-        val cellMin = 58.dp * fontScale
-        val cols = (maxWidth / cellMin).toInt().coerceIn(2, count).let { c -> listOf(10, 5, 4, 3, 2).first { it <= c } }
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            (1..count).chunked(cols).forEach { row ->
-                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-                    row.forEach { n ->
-                        Column(Modifier.weight(1f).background(Nyx.Panel2, RoundedCornerShape(2.dp)).padding(vertical = 2.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${n}×", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, maxLines = 1, softWrap = false)
-                            Text("${base * n}", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
-                        }
+        if (byOreColumns) {
+            val firstW = 34.dp
+            val colW = maxOf(64.dp, (maxWidth - firstW) / ores.size)
+            Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(firstW))
+                    ores.forEach { o -> Text(o.name, Modifier.width(colW), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End) }
+                }
+                (1..counts).forEach { n ->
+                    Row(Modifier.height(rowH).background(if (n % 2 == 1) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+                        Text("$n×", Modifier.width(firstW).padding(start = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos)
+                        ores.forEach { o -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
                     }
-                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        } else {
+            val nameW = 112.dp
+            val colW = maxOf(52.dp, (maxWidth - nameW) / counts)
+            Column(Modifier.horizontalScroll(rememberScrollState())) {
+                Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
+                    Spacer(Modifier.width(nameW))
+                    (1..counts).forEach { n -> Text("$n×", Modifier.width(colW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, textAlign = TextAlign.End) }
+                }
+                ores.forEachIndexed { i, o ->
+                    Row(Modifier.height(rowH).background(if (i % 2 == 0) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+                        Text(o.name, Modifier.width(nameW).padding(start = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        (1..counts).forEach { n -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                    }
                 }
             }
         }

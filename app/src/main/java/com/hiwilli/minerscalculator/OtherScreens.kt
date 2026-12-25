@@ -36,7 +36,6 @@ private val CardBg = Nyx.Panel
 private val TileBg = Nyx.Panel2
 private val Cyan = Nyx.Atmos
 
-private data class SigRow(val name: String, val base: Int, val color: Color, val selected: Boolean, val note: String?)
 
 /**
  * Сигнатуры (scminer.rocks, патч 5.0).
@@ -69,13 +68,12 @@ fun SignatureTableScreen(state: AppState) {
                 if (mine.isEmpty()) Small("Руды для добычи не выбраны в «Подборе» — показаны все.", Warn)
                 SigMatrix(state, Catalog.ores.filter { it.signature != null }, wide)
             } else {
-                // Выбранные руды: в альбомной ориентации по два блока в ряд.
-                mine.chunked(if (wide) 2 else 1).forEach { row ->
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        row.forEach { o -> OreSigBlock(o, Modifier.weight(1f)) }
-                        if (row.size == 1 && wide) Spacer(Modifier.weight(1f))
-                    }
-                    Spacer(Modifier.height(6.dp))
+                // Выбранные руды — одна компактная таблица на экран.
+                SigTable(mine, byOreColumns = !wide)
+                Spacer(Modifier.height(6.dp))
+                mine.forEach { o ->
+                    Small("${o.name}: камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" + (o.cluster?.let { " · обычно $it камн." } ?: "") +
+                        (o.priceText?.let { " · $it" } ?: "") + (o.signatureNote?.let { " · $it" } ?: ""), Nyx.Muted)
                 }
                 Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
             }
@@ -105,60 +103,16 @@ private fun Toggle(text: String, on: Boolean, onClick: () -> Unit) {
         .padding(horizontal = 10.dp, vertical = 6.dp), fontSize = 12.sp, maxLines = 1, softWrap = false, color = Color.White)
 }
 
-/** Компактный блок руды: имя, база, плитки 1–10 камней. Цена — мелко, она вторична. */
-@Composable
-private fun OreSigBlock(o: Ore, modifier: Modifier = Modifier) {
-    val base = o.signature ?: return
-    Column(modifier.background(CardBg.copy(alpha = 0.92f)).hudFrame(corner = 10f).padding(10.dp)) {
-        Row(verticalAlignment = Alignment.Bottom) {
-            Text(o.name, fontSize = 17.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity), maxLines = 1, softWrap = false)
-            Spacer(Modifier.width(8.dp))
-            Text("база $base", fontSize = 12.sp, color = Cyan, fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false)
-            Spacer(Modifier.weight(1f))
-            Text(o.rarity.title + (o.cluster?.let { " · обычно $it" } ?: ""), fontSize = 11.sp, color = Nyx.Muted, maxLines = 1, softWrap = false)
-        }
-        Spacer(Modifier.height(4.dp))
-        SigGrid(base)
-        Text("камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" + (o.priceText?.let { " · $it" } ?: "") + (o.signatureNote?.let { " · $it" } ?: ""),
-            fontSize = 11.sp, color = Nyx.Muted, lineHeight = 14.sp, modifier = Modifier.padding(top = 3.dp))
-    }
-}
-
-/** Компактная матрица: все руды × 1–10 камней. */
+/** Все руды: та же компактная таблица, руды — строки. Сальваж — отдельной строкой ниже. */
 @Composable
 private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
-    val sel = state.selectedOres.toSet()
-    val rows = buildList {
-        ores.groupBy { it.signature!! }.toSortedMap().forEach { (base, os) ->
-            add(SigRow(os.joinToString("/") { it.name }, base, rarityColor(os.maxBy { it.rarity.rank }.rarity), os.any { it.id in sel }, null))
-        }
-        Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Nyx.Text, false, null)) }
-    }.sortedBy { it.base }
-    if (!wide) {
-        Column(Modifier.fillMaxWidth()) {
-            rows.forEach { r ->
-                Text(r.name + " — база ${r.base}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = r.color,
-                    modifier = Modifier.background(if (r.selected) Accent.copy(alpha = 0.18f) else Color.Transparent).padding(top = 4.dp))
-                SigGrid(r.base)
-            }
-            Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", Nyx.Muted)
-        }
-        return
-    }
-    val mult = 10
-    Column(Modifier.fillMaxWidth()) {
-        Row(Modifier.fillMaxWidth()) {
-            Cell("Руда", true, 2.4f)
-            (1..mult).forEach { Cell("×$it", true) }
-        }
-        rows.forEach { r ->
-            Row(Modifier.fillMaxWidth().background(if (r.selected) Accent.copy(alpha = 0.18f) else Color.Transparent)) {
-                Text(r.name, Modifier.weight(2.4f), fontSize = 10.5.sp, color = r.color, maxLines = 1, lineHeight = 12.sp)
-                (1..mult).forEach { n -> Text("${r.base * n}", Modifier.weight(1f), fontSize = 10.5.sp, maxLines = 1, lineHeight = 12.sp) }
-            }
-        }
-        Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", Nyx.Muted)
-    }
+    val byBase = ores.groupBy { it.signature!! }.toSortedMap()
+    // руды с одинаковой базой (самоцветы 3000 / 4000) — одной строкой
+    val rows = byBase.map { (_, os) -> if (os.size == 1) os[0] else os[0].copy(name = os.joinToString("/") { it.name }) }
+    SigTable(rows, byOreColumns = false)
+    Spacer(Modifier.height(4.dp))
+    Small("Сальваж: " + Catalog.otherSignatures.joinToString(" · ") { "${it.first} ${it.second}" }, Nyx.Muted)
+    Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки — Star Citizen Wiki.", Nyx.Muted)
 }
 
 // ---------------- Окно ввода сигнатуры ----------------
