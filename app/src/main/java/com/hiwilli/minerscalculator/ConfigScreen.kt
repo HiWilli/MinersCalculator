@@ -1,5 +1,6 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
@@ -247,13 +248,21 @@ private val numStyle = TextStyle(fontFeatureSettings = "tnum")
 @Composable
 fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
     if (ores.isEmpty()) return
-    val rowH = 26.dp
     val zebra = Nyx.Panel2.copy(alpha = 0.55f)
+    // Ширина столбца — по самому длинному числу в текущем шрифте: при крупном системном шрифте разряды не обрезаются.
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val base = LocalTextStyle.current
+    val widest = (ores.maxOf { it.signature!! } * counts).toString()
+    fun fit(size: androidx.compose.ui.unit.TextUnit) = with(density) {
+        measurer.measure(widest, base.merge(TextStyle(fontSize = size, fontWeight = FontWeight.SemiBold, fontFeatureSettings = "tnum"))).size.width.toDp()
+    } + 10.dp
+    val rowH = with(density) { maxOf(26.dp, (18.sp).toDp() + 8.dp) }
     BoxWithConstraints(Modifier.fillMaxWidth()) {
         // Первый столбец закреплён: при прокрутке вбок двигаются только числа.
         if (byOreColumns) {
-            val firstW = 34.dp
-            val colW = maxOf(64.dp, (maxWidth - firstW) / ores.size)
+            val firstW = maxOf(34.dp, with(density) { measurer.measure("10×", base.merge(TextStyle(fontSize = 12.sp, fontWeight = FontWeight.SemiBold))).size.width.toDp() } + 8.dp)
+            val colW = maxOf(64.dp, fit(15.sp), (maxWidth - firstW) / ores.size)
             Row {
                 Column(Modifier.width(firstW)) {
                     Spacer(Modifier.height(rowH))
@@ -278,7 +287,7 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
             }
         } else {
             val nameW = 112.dp
-            val colW = maxOf(52.dp, (maxWidth - nameW) / counts)
+            val colW = maxOf(52.dp, fit(14.sp), (maxWidth - nameW) / counts)
             Row {
                 Column(Modifier.width(nameW)) {
                     Spacer(Modifier.height(rowH))
