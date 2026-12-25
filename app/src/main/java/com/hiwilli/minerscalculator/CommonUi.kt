@@ -77,6 +77,7 @@ sealed class Item {
     data class G(val gadget: Gadget) : Item()
     data class S(val ship: Ship) : Item()
     data class P(val pod: OrePod) : Item()
+    data class GL(val laser: GemLaser) : Item()
 }
 
 @Composable
@@ -87,6 +88,7 @@ fun ItemInfoDialog(item: Item, onClose: () -> Unit) {
         is Item.G -> Triple(item.gadget.name + " (гаджет на камень)", gadgetStats(item.gadget), item.gadget.source)
         is Item.S -> Triple(item.ship.name, shipStats(item.ship), item.ship.source)
         is Item.P -> Triple(item.pod.name, listOf("Ёмкость: ${item.pod.capacityTotal} SCU (${item.pod.podsText})"), item.pod.source)
+        is Item.GL -> Triple(item.laser.name + " (S0)", listOf("Техника: ${item.laser.vehicle}") + item.laser.stats, item.laser.source)
     }
     AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
         title = { Text(title, fontSize = 18.sp) },

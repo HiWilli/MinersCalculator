@@ -188,11 +188,25 @@ fun PodCard(state: AppState, ship: Ship, onInfo: (Item) -> Unit) {
 
 @Composable
 fun GemsCard(state: AppState, ship: Ship) {
+    var info by remember { mutableStateOf<Item?>(null) }
+    val laserName = when (ship.id) { "roc_ds" -> "S00 Hofstede"; "atls_geo" -> "Lawson"; else -> "Лазер ROC Mining Arm" }
+    val laser = Catalog.gemLasers.first { it.name == laserName }
     SectionCard("${ship.name}: самоцветы") {
         ship.notes.forEach { Small(it) }
-        Small("Самоцветы мелкие и мягкие: камни колются любой стоковой турелью, расчёт пределов не нужен. Характеристик лазеров S0 в открытых базах нет.")
-        Catalog.gemLasers.forEach { (n, src) -> Small("• $n — ${src.availability}" + (src.blueprint?.let { "; чертёж: $it" } ?: "")) }
+        Spacer(Modifier.height(4.dp))
+        Tag(laser.name + " · " + priceLabel(laser.source, false), Accent.copy(alpha = 0.55f)) { info = Item.GL(laser) }
+        laser.stats.forEach { Small(it) }
+        if (ship.id == "roc_ds") Small(if (state.crew >= 2) "Экипаж ${state.crew}: водитель держит машину, оператор работает турелью — добыча без пересадок." else "Соло: машину нужно поставить и пересесть в турель.", Warn)
+        Spacer(Modifier.height(4.dp))
+        state.ores.forEach { o ->
+            val can = o.method == MineMethod.ROC || o.method == MineMethod.ROC_HAND
+            Small("• ${o.name}: " + (if (can) "добывается ${if (ship.id == "atls_geo") "лазером Lawson (по данным Wiki)" else "этой машиной"}" else "только вручную (мультитул Pyro RYT + OreBit)") +
+                (o.signature?.let { " · сигнатура $it × камни" } ?: "") + (o.priceText?.let { " · $it" } ?: ""),
+                if (can) MaterialTheme.colorScheme.onSurface else Warn)
+        }
+        Small("Пределы массы для S0 не считаются: открытых данных и формулы для наземных лазеров нет.", MaterialTheme.colorScheme.outline)
     }
+    info?.let { ItemInfoDialog(it) { info = null } }
 }
 
 @Composable
@@ -255,7 +269,7 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
                             Column {
                                 Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
                                 Small("${o.rarity.title} · ${o.method.title} · камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" +
-                                    (o.price?.let { " · ${Mining.money(it)} aUEC/SCU" } ?: ""))
+                                    (o.priceText?.let { " · $it" } ?: ""))
                             }
                         }
                     }

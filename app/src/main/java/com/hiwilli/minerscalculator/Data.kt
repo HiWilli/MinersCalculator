@@ -40,7 +40,12 @@ data class Ore(
     val signatureNote: String? = null,
     val cluster: String? = null,
     val locations: List<Location>,
-)
+    /** true — цена за единицу самоцвета (1000 ед. = 1 SCU), иначе за SCU. */
+    val unitPrice: Boolean = false,
+) {
+    val priceText: String?
+        get() = price?.let { Mining.money(it) + if (unitPrice) " aUEC/ед." else " aUEC/SCU" }
+}
 
 data class Recipe(val materials: List<String>, val note: String? = null)
 
@@ -112,6 +117,8 @@ data class Gadget(
     val source: Source,
     val advice: String,
 )
+
+data class GemLaser(val name: String, val vehicle: String, val stats: List<String>, val source: Source)
 
 data class OrePod(val name: String, val capacityTotal: Int, val podsText: String, val source: Source)
 
@@ -191,10 +198,22 @@ object Catalog {
             s2(89_300, listOf("89 300 — Tammany and Sons, Lorville", "94 000 — ещё 11 магазинов, в т.ч. Refinery Orbituary (Pyro), Dumper's Depot GrimHEX"))),
     )
 
-    /** Лазеры ROC/ROC-DS: характеристик в открытых базах нет, используются только для самоцветов. */
-    val gemLasers: List<Pair<String, Source>> = listOf(
-        "S00 Hofstede (ROC-DS)" to Source(null, listOf("Продаётся (по Wiki); цена не опубликована"), recipeS0, BP_S0),
-        "ROC Mining Arm (ROC)" to Source(null, emptyList(), null, null, "Стоковый, данных нет"),
+    /**
+     * Лазеры наземной техники (S0). Мощность у них в другой шкале (0,16–0,8), с корабельными лазерами не сравнивается,
+     * пределы массы для самоцветов не считаются. Данные: Star Citizen Wiki 4.10.3, API.
+     */
+    val gemLasers: List<GemLaser> = listOf(
+        GemLaser("S00 Hofstede", "ROC-DS (турель, замена заблокирована)",
+            listOf("Мощность 0,16–0,8; сопротивление −40%, нестабильность +30%, окно +40%, скорость заряда +20%",
+                "Извлечение 4 cSCU/с; дальность 8 / 18 м", "Слоты модулей заблокированы (ATLS-модификатор)"),
+            Source(5_463, listOf("5 463–5 750 — 24 магазина (UEX, декабрь 2026)"), recipeS0, BP_S0)),
+        GemLaser("Lawson", "ATLS GEO (Argo)",
+            listOf("Мощность 0,16–0,8; сопротивление −40%, нестабильность +30%, окно +40%",
+                "Извлечение 4 cSCU/с; дальность 5 / 15 м (в API на других языках 25 / 25 м)", "Производитель: Wiki — Shubin, API — Argo"),
+            Source(4_950, listOf("4 950 — Refinery Levski (Nyx), Shubin Interstellar New Babbage"), Recipe(recipeS0.materials, "Время крафта 4 мин"), BP_S0)),
+        GemLaser("Лазер ROC Mining Arm", "ROC (подвес S0 на руке, замена заблокирована)",
+            listOf("Название и характеристики лазера в открытых базах не опубликованы"),
+            Source(null, emptyList(), note = "Стоковый, в магазинах не найден")),
     )
 
     // ---------------- Модули ----------------
@@ -290,11 +309,19 @@ object Catalog {
         Ship("roc", "Greycat ROC", "Greycat", 1, 1, 0, emptyList(), false, true,
             OrePod("Greycat ROC Ore Pod", 1, "1,2 SCU", Source(null, emptyList(), note = "Входит в машину")), null,
             Source(98_753, listOf("98 753 — Lorville", "103 950 — Teach's, Levski", "Аренда ≈ 2 600")),
-            listOf("Наземная машина для самоцветов: Beradom, Feynmaline, Glacosite, Carinite.")),
+            listOf("Наземная машина, 1 человек. Рука ROC Mining Arm с лазером S0, замена заблокирована.",
+                "Добывает: Feynmaline, Beradom, Glacosite (только ROC) и Hadanite, Aphorite, Dolivine, Carinite (ROC и вручную).",
+                "Самоцветы колются любым ROC: пределы массы не нужны, важны окно и аккуратный нагрев.")),
         Ship("roc_ds", "Greycat ROC-DS", "Greycat", 2, 1, 0, emptyList(), false, true,
             OrePod("Greycat ROC-DS Ore Pod", 3, "3,4 SCU", Source(null, emptyList(), note = "Входит в машину")), null,
             Source(134_663, listOf("134 663 — Lorville", "141 750 — Teach's, Levski")),
-            listOf("Двухместный ROC с турелью S00 Hofstede.", "Только самоцветы.")),
+            listOf("Двухместный ROC: водитель и оператор турели с лазером S00 Hofstede (замена заблокирована).",
+                "Экипаж 2: один ведёт, второй добывает. Соло — пересаживаться между местами.",
+                "Те же самоцветы, что у ROC, трюм почти втрое больше (3,4 SCU).")),
+        Ship("atls_geo", "Argo ATLS GEO", "Argo", 1, 1, 0, emptyList(), false, true,
+            OrePod("Встроенный контейнер", 0, "ёмкость не опубликована", Source(null, emptyList())), null,
+            Source(null, emptyList(), note = "Цена и магазины не опубликованы"),
+            listOf("Шахтёрский экзоскелет Argo с лазером Lawson (S0).", "Данных мало: проверяйте в игре.")),
     )
 
     // ---------------- Руды ----------------
@@ -302,84 +329,86 @@ object Catalog {
     private val P = StarSystem.PYRO
     private val N = StarSystem.NYX
     private fun l(s: StarSystem, p: String, sh: String? = null) = Location(s, p, sh)
-    private const val SIG_UNCONF = "4900 — значение страницы радара SCUplift 5.0, не подтверждено; в составе месторождений встречается как вторичная руда"
 
+    // Сигнатуры, цены (серверные базовые, патч 5.0) и топ-локации — scminer.rocks (Mineral Directory, 19.12.2026).
+    // Сопротивление/нестабильность в числах — SC DataHub 4.10.3 / SCUplift 5.0; типичный камень — документ по MOLE.
     val ores: List<Ore> = listOf(
-        Ore("quantainium", "Quantainium", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.BOTH, 0.95, 1000, 0.64, 646, false, 147_500, 3, 3170, null, "2",
-            listOf(l(S, "Clio", "1,7%"), l(S, "Aaron Halo", "2%"), l(S, "Aberdeen", "2%"), l(S, "Arial", "2%"), l(S, "Lyria, Magda"))),
-        Ore("stileron", "Stileron", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.ASTEROID, 0.60, 870, 0.41, 592, false, 136_000, 134, 3185, "SCUplift 5.0", null,
-            listOf(l(P, "Akiro Cluster", "1,6–2%"), l(P, "Bloom", "2%"), l(P, "Monox", "2%"), l(P, "Pyro Deep Space Asteroids", "2%"))),
-        Ore("savrilium", "Savrilium", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 1000, 0.63, 661, false, 112_500, 99, 3200, null, "2",
-            listOf(l(N, "Большая жеода станций QV Breaker", "66,7%"), l(N, "Glaciem Ring", "1,5–2%"), l(N, "Keeger Belt", "1,5–2%"))),
-        Ore("riccite", "Riccite", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 850, 0.63, 557, false, 67_606, 84, 3385, "SCUplift 5.0", null,
-            listOf(l(P, "Akiro Cluster", "7,8–10%"), l(P, "Adir", "10%"), l(P, "Bloom", "10%"), l(P, "Ignis", "10%"))),
-        Ore("lindinium", "Lindinium", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 1000, 0.56, 620, false, 48_045, 124, 3400, null, "2–3",
-            listOf(l(N, "Glaciem Ring", "7,6–10%"), l(N, "Keeger Belt", "10%"))),
-        Ore("ouratite", "Ouratite", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.60, 600, 0.43, 422, false, 45_895, 508, 3370, "SCUplift 5.0", null,
-            listOf(l(S, "Пояс Yela", "7–10%"), l(S, "Hurston", "6,7–10%"), l(S, "Arial", "6,2–10%"), l(S, "Aberdeen", "10%"))),
-        Ore("taranite", "Taranite", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.50, 700, 0.36, 504, false, 25_853, 149, 3555, "SCUplift 5.0", null,
-            listOf(l(S, "Clio", "14,9–18%"), l(S, "Cellin", "18%"), l(S, "Euterpe", "18%"), l(S, "Yela", "18%"))),
-        Ore("beryl", "Beryl", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.65, 350, 0.47, 252, false, 19_807, 33, 3540, null, "2–4",
-            listOf(l(S, "Wala", "14,8–18%"), l(S, "Aaron Halo", "18%"), l(S, "Aberdeen", "2%"))),
-        Ore("bexalite", "Bexalite", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.60, 600, 0.40, 393, false, 28_200, 23, 3600, null, "2–4",
-            listOf(l(N, "Glaciem Ring", "13,8–18%"), l(N, "Keeger Belt", "18%"), l(P, "Pyro IV", "18%"), l(P, "Adir", "18%"))),
-        Ore("borase", "Borase", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.30, 40, 0.22, 65, false, 27_394, 80, 3570, "SCUplift 5.0", null,
-            listOf(l(P, "Adir (Pyro V-c)", "13,1–18%"), l(P, "Pyro IV", "18%"), l(N, "Glaciem Ring", "18%"), l(N, "Keeger Belt", "18%"))),
-        Ore("gold", "Gold", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.50, 550, 0.33, 360, true, 29_032, 64, 3585, "SCUplift 5.0", null,
-            listOf(l(P, "Pyro Belt (Warm 2)", "12,4%"), l(P, "Pyro IV", "18%"), l(P, "Adir", "18%"), l(N, "Glaciem Ring", "18%"), l(N, "Keeger Belt", "18%"))),
+        Ore("quantainium", "Quantainium", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.BOTH, 0.95, 1000, 0.64, 646, false, 160_000, 3, 3170,
+            "Летучая: через ~15 мин в трюме взрывается", "2",
+            listOf(l(S, "Aaron Halo", "2%"), l(S, "Aberdeen", "2%"), l(S, "Arial", "2%"), l(S, "Calliope", "2%"), l(S, "Clio", "1,7%"), l(S, "почти все тела Stanton", "2%"))),
+        Ore("stileron", "Stileron", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.ASTEROID, 0.60, 870, 0.41, 592, false, 140_000, 134, 3185, null, null,
+            listOf(l(P, "Akiro Cluster", "2%"), l(P, "Pyro I", "2%"), l(P, "Pyro II (Monox)", "2%"), l(P, "Pyro III (Bloom)", "2%"))),
+        Ore("savrilium", "Savrilium", Rarity.LEGENDARY, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 1000, 0.63, 661, false, 130_000, 99, 3200, null, "2",
+            listOf(l(N, "Большая жеода станций Breaker", "100%"), l(N, "Glaciem Ring", "2%"), l(N, "Keeger Belt", "2%"), l(N, "Nyx I (грунт)"))),
+        Ore("riccite", "Riccite", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 850, 0.63, 557, false, 66_000, 84, 3385, null, null,
+            listOf(l(P, "Akiro Cluster", "10%"), l(P, "Pyro III (Bloom)", "10%"), l(P, "Pyro V-a", "10%"), l(P, "Pyro V-b", "10%"))),
+        Ore("lindinium", "Lindinium", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.95, 1000, 0.56, 620, false, 51_000, 124, 3400, null, "2–3",
+            listOf(l(N, "Glaciem Ring", "10%"), l(N, "Keeger Belt", "10%"))),
+        Ore("ouratite", "Ouratite", Rarity.EPIC, MineMethod.SHIP, Deposit.ASTEROID, 0.60, 600, 0.43, 422, false, 46_000, 508, 3370, null, null,
+            listOf(l(S, "Пояс Yela", "10%"), l(S, "Hurston", "10%"), l(S, "Arial", "10%"), l(S, "Aberdeen", "10%"))),
+        Ore("gold", "Gold", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.50, 550, 0.33, 360, true, 33_000, 64, 3585, null, null,
+            listOf(l(P, "Pyro V-a", "18%"), l(P, "Pyro V-b", "18%"), l(P, "Pyro VI", "18%"), l(N, "Glaciem Ring / Keeger Belt", "18%"), l(S, "ARC-L5", "10,2%"), l(N, "Nyx I (грунт)"))),
+        Ore("bexalite", "Bexalite", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.60, 600, 0.40, 393, false, 29_000, 23, 3600, null, "2–4",
+            listOf(l(N, "Glaciem Ring", "18%"), l(N, "Keeger Belt", "18%"), l(P, "Pyro V-f", "18%"), l(S, "CRU-L1", "9,5%"))),
+        Ore("taranite", "Taranite", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.50, 700, 0.36, 504, false, 27_500, 149, 3555, null, null,
+            listOf(l(S, "Clio", "18%"), l(S, "Cellin", "18%"), l(S, "Euterpe", "18%"), l(S, "Yela", "18%"), l(S, "пояса ARC/HUR-L", "13%"))),
+        Ore("borase", "Borase", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.30, 40, 0.22, 65, false, 27_000, 80, 3570, null, null,
+            listOf(l(P, "Pyro IV", "18%"), l(P, "Pyro III (Bloom)", "18%"), l(P, "Pyro V-c (Adir)", "18%"), l(N, "Glaciem Ring / Keeger Belt", "18%"))),
+        Ore("beryl", "Beryl", Rarity.RARE, MineMethod.SHIP, Deposit.BOTH, 0.65, 350, 0.47, 252, false, 20_000, 33, 3540, null, "2–4",
+            listOf(l(S, "Aaron Halo", "18%"), l(S, "Wala", "18%"), l(S, "ARC-L3", "5,7%"), l(S, "CRU-L5", "5,7%"))),
+        Ore("agricium", "Agricium", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.BOTH, 0.50, 350, 0.33, 242, false, 9_767, 197, 3885, null, null,
+            listOf(l(S, "Cellin", "28,5%"), l(S, "Daymar", "28,5%"), l(S, "Yela", "28,5%"), l(S, "Aberdeen", "29%"), l(P, "Pyro V-f", "14,2%"))),
+        Ore("tungsten", "Tungsten", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.40, 0, -0.21, 30, false, 9_750, 271, 3870, null, null,
+            listOf(l(P, "Pyro V-c (Adir)", "28,5%"), l(P, "Pyro V-d", "28,5%"), l(S, "HUR-L2", "19,8%"), l(S, "ARC-L1", "19,8%"), l(S, "Lyria", "28%"))),
+        Ore("laranite", "Laranite", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.BOTH, 0.50, 400, 0.28, 248, false, 8_900, 349, 3825, null, "3–5",
+            listOf(l(P, "Pyro IV", "28,5%"), l(S, "Wala", "28,5%"), l(S, "Lyria", "28,5%"), l(S, "HUR-L1", "13,2%"))),
+        Ore("titanium", "Titanium", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.10, 0, 0.07, 0, true, 8_300, 111, 3855, null, "3–5",
+            listOf(l(S, "Aberdeen", "28,5%"), l(S, "Пояс Yela", "28,5%"), l(S, "CRU-L1", "15,1%"), l(S, "CRU-L2", "15,1%"))),
+        Ore("torite", "Torite", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.25, 550, 0.18, 396, false, 7_700, 83, 3900, null, "3–5",
+            listOf(l(N, "Большая жеода станций Breaker", "100%"), l(P, "Akiro Cluster", "28,5%"), l(N, "Glaciem Ring", "28,5%"), l(N, "Keeger Belt", "28,5%"), l(S, "HUR-L5", "11,2%"))),
         Ore("aslarite", "Aslarite", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.BOTH, 0.50, 700, 0.33, 460, true, 5_100, 876, 3840, null, "3–5",
-            listOf(l(N, "Известняк на Nyx I", "100%"), l(P, "Pyro Belt (Cool 2)", "18,4%"), l(S, "Ita", "17,4%"), l(P, "Fuego", "28,5%"), l(S, "Aberdeen, Cellin, Daymar, Magda"))),
-        Ore("laranite", "Laranite", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.BOTH, 0.50, 400, 0.28, 248, false, 8_582, 349, 3825, null, "3–5",
-            listOf(l(S, "Wala", "22,2–28,5%"), l(S, "Lyria"), l(P, "Pyro IV", "28,5%"), l(P, "Adir", "28,5%"), l(P, "Fairo", "28,5%"))),
-        Ore("agricium", "Agricium", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.BOTH, 0.50, 350, 0.33, 242, false, 9_679, 197, 3885, "SCUplift 5.0", null,
-            listOf(l(S, "Лагранж-точки (занятые)", "20,7%"), l(S, "Aberdeen", "28,5%"), l(S, "Cellin", "28,5%"), l(S, "Daymar", "28,5%"), l(P, "Fuego", "28,5%"))),
-        Ore("torite", "Torite", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.25, 550, 0.18, 396, false, 7_663, 83, 3900, null, "3–5",
-            listOf(l(N, "Большая жеода QV Breaker", "33,3%"), l(N, "Glaciem Ring", "28,5%"), l(N, "Keeger Belt", "28,5%"), l(P, "Akiro Cluster", "28,5%"))),
-        Ore("titanium", "Titanium", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.10, 0, 0.07, 0, true, 8_227, 111, 3855, "Wiki 4.10.3; SCUplift 5.0 показывает 4900", "3–5",
-            listOf(l(S, "Пояс Yela", "19,8%"), l(S, "Aberdeen", "28,5%"), l(S, "Cellin", "28,5%"), l(S, "Daymar", "28,5%"), l(P, "Fuego", "28,5%"))),
-        Ore("tungsten", "Tungsten", Rarity.UNCOMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.40, 0, -0.21, 30, false, 10_288, 271, 4900, SIG_UNCONF, null,
-            listOf(l(P, "Adir (Pyro V-c)", "20,8–28,5%"), l(P, "Pyro IV", "28,5%"), l(P, "Fairo", "28,5%"), l(S, "Wala", "28,5%"))),
-        Ore("iron", "Iron", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.40, 50, -0.29, 36, false, 3_382, 253, 4270, "Wiki 4.10.3; SCUplift 5.0 показывает 4900", "4–6",
-            listOf(l(P, "Adir (Pyro V-c)", "31,7–43,5%"), l(P, "Vatra", "36%"), l(P, "Bloom", "35%"), l(S, "Magda", "34,8%"), l(S, "Lyria"), l(N, "Glaciem Ring"))),
-        Ore("copper", "Copper", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.70, 50, -0.45, 31, false, 3_742, 143, 4240, "Wiki 4.10.3; SCUplift 5.0 показывает 4900", "4–6",
-            listOf(l(S, "Hurston", "44%"), l(S, "Clio", "40%"), l(S, "Euterpe", "40%"), l(P, "Pyro I", "36,6%"), l(P, "Ignis", "36%"))),
-        Ore("hephaestanite", "Hephaestanite", Rarity.COMMON, MineMethod.SHIP, Deposit.BOTH, -0.30, 400, -0.20, 260, true, 4_623, 143, 4180, "SCUplift 5.0", null,
-            listOf(l(S, "Daymar", "26,2–34,8%"), l(P, "Ignis", "36%"), l(P, "Vatra", "36%"), l(P, "Bloom", "35%"))),
-        Ore("corundum", "Corundum", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.10, 50, 0.07, 35, true, 3_683, 96, 4900, SIG_UNCONF, null,
-            listOf(l(S, "Hurston", "44%"), l(S, "Magda", "34,8%"), l(S, "Ita", "34,7%"), l(S, "Aberdeen", "27,2–29,8%"))),
-        Ore("ice", "Ice", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.50, 0, -0.36, 0, false, null, 90, 4300, null, "4–6",
-            listOf(l(S, "Clio", "33,1–40%"), l(S, "Euterpe", "40%"), l(S, "microTech", "32,7%"), l(S, "Calliope", "32,6%"), l(N, "Glaciem Ring"))),
-        Ore("silicon", "Silicon", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.20, 50, -0.13, 45, false, 2_400, 78, 4255, "Wiki 4.10.3; SCUplift 5.0 показывает 4900", "4–6",
-            listOf(l(S, "Daymar", "26,2–34,8%"), l(P, "Ignis", "36%"), l(P, "Vatra", "36%"), l(P, "Bloom", "35%"))),
-        Ore("tin", "Tin", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.20, 0, -0.18, 4, false, 4_024, 51, 4900, SIG_UNCONF, null,
-            listOf(l(S, "Hurston", "44%"), l(S, "Clio", "40%"), l(S, "Euterpe", "40%"), l(P, "Pyro I", "36,6%"), l(P, "Ignis", "36%"))),
-        Ore("quartz", "Quartz", Rarity.COMMON, MineMethod.SHIP, Deposit.SURFACE, -0.70, 50, -0.45, 47, false, 4_322, 46, 4900, SIG_UNCONF, null,
-            listOf(l(P, "Bloom (Pyro III)", "22–35%"), l(P, "Monox", "32,7%"), l(S, "Daymar", "34,7%"), l(S, "microTech", "32,7%"))),
-        Ore("aluminum", "Aluminum", Rarity.COMMON, MineMethod.SHIP, Deposit.BOTH, -0.40, 0, -0.26, 4, false, 3_678, 39, 4285, null, "4–6",
-            listOf(l(S, "Hurston", "29,3–44%"), l(S, "Magda", "34,8%"), l(S, "Ita", "34,7%"), l(S, "Aberdeen", "29,8%"))),
-        // ---- Самоцветы: ROC и ручная добыча ----
-        Ore("beradom", "Beradom", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.0, 0, 0.0, 0, false, 131_875, null, 4000, "общая для всех ROC-самоцветов", "10–21",
-            listOf(l(P, "Pyro I", "100% ROC-месторождений"), l(S, "Lyria, Magda"))),
-        Ore("feynmaline", "Feynmaline", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.0, 200, 0.0, 200, false, 304_828, null, 4000, "общая для всех ROC-самоцветов", "10–25",
-            listOf(l(P, "Pyro IV", "100% ROC-месторождений"), l(S, "Lyria, Magda"))),
-        Ore("glacosite", "Glacosite", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.10, 0, 0.10, 0, false, 88_400, null, 4000, "общая для всех ROC-самоцветов", "10–21",
-            listOf(l(P, "Monox (Pyro II)", "100% ROC-месторождений"), l(S, "Lyria, Magda"))),
-        Ore("carinite", "Carinite", Rarity.GEM, MineMethod.ROC_HAND, Deposit.CAVE, 0.50, 300, 0.50, 300, false, null, null, null, "сигнатура не опубликована", null,
-            listOf(l(S, "Пещеры Hathor", "11,6%"))),
-        Ore("hadanite", "Hadanite", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 200, 0.0, 200, false, 496_136, null, 3000, "общая для ручных самоцветов", "10–25",
-            listOf(l(P, "Pyro I", "6%"), l(S, "Пещеры Hathor", "3,2%"), l(S, "Magda"))),
-        Ore("aphorite", "Aphorite", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 0, 0.0, 0, false, 94_182, null, 3000, "общая для ручных самоцветов", "10–21",
-            listOf(l(N, "Станции Breaker", "75%"), l(P, "Bloom (Pyro III)", "61,1%"), l(S, "Пещеры Hathor", "30,2%"))),
-        Ore("dolivine", "Dolivine", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.10, 0, 0.10, 0, false, 141_463, null, 3000, "общая для ручных самоцветов", "10–21",
-            listOf(l(P, "Bloom (Pyro III)", "36,9%"), l(S, "Пещеры Hathor", "18,3%"))),
-        Ore("janalite", "Janalite", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.30, 300, 0.30, 300, false, 1_359_090, null, 3000, "общая для ручных самоцветов", "10–25",
-            listOf(l(P, "Bloom (Pyro III)", "2%"), l(S, "Lyria — только пещеры"))),
-        Ore("sadaryx", "Sadaryx", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 200, 0.0, 200, false, 500_000, null, null, "сигнатура не опубликована", null,
-            listOf(l(N, "Станции Breaker", "25%"), l(N, "Берега Nyx I с водными растениями"))),
-        Ore("jaclium", "Jaclium", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.50, 100, 0.50, 100, false, null, null, null, "сигнатура не опубликована", null,
-            listOf(l(S, "Пещеры Hathor", "19,5%"))),
-        Ore("saldynium", "Saldynium", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 100, 0.0, 100, false, null, null, null, "сигнатура не опубликована", null,
-            listOf(l(S, "Пещеры Hathor", "15,8% — единственное место"))),
+            listOf(l(N, "Известняк на Nyx I", "≈ вся суша"), l(S, "Ita", "28,5%"), l(P, "Pyro V-e", "28,5%"), l(S, "ARC-L5", "16,1%"), l(S, "CRU-L4", "16,1%"))),
+        Ore("ice", "Ice", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.50, 0, -0.36, 0, false, 5_100, 90, 4300, null, "4–6",
+            listOf(l(S, "Clio", "40%"), l(S, "Euterpe", "40%"), l(S, "microTech", "32,7%"), l(S, "Calliope", "32,6%"), l(N, "Glaciem Ring", "21%"))),
+        Ore("hephaestanite", "Hephaestanite", Rarity.COMMON, MineMethod.SHIP, Deposit.BOTH, -0.30, 400, -0.20, 260, true, 4_800, 143, 4180, null, null,
+            listOf(l(P, "Pyro II (Monox)", "32,7%"), l(S, "microTech", "32,7%"), l(S, "Calliope", "32,6%"), l(P, "Pyro V-f", "26,8%"))),
+        Ore("quartz", "Quartz", Rarity.COMMON, MineMethod.SHIP, Deposit.SURFACE, -0.70, 50, -0.45, 47, false, 4_400, 46, 4210, null, null,
+            listOf(l(P, "Pyro III (Bloom)", "35%"), l(S, "Daymar", "34,7%"), l(S, "Cellin", "25,7%"), l(S, "Yela", "25,7%"))),
+        Ore("tin", "Tin", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.20, 0, -0.18, 4, false, 4_250, 51, 4195, null, null,
+            listOf(l(S, "Hurston", "44%"), l(P, "Pyro V-a", "36%"), l(S, "Ita", "34,8%"), l(P, "Pyro I", "32,6%"))),
+        Ore("copper", "Copper", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.70, 50, -0.45, 31, false, 3_800, 143, 4240, null, "4–6",
+            listOf(l(S, "Clio", "40%"), l(S, "Euterpe", "40%"), l(S, "Lyria", "34,8%"), l(P, "Pyro I", "32,6%"))),
+        Ore("aluminum", "Aluminum", Rarity.COMMON, MineMethod.SHIP, Deposit.BOTH, -0.40, 0, -0.26, 4, false, 3_750, 39, 4285, null, "4–6",
+            listOf(l(S, "Hurston", "44%"), l(S, "Magda", "34,8%"), l(S, "Ita", "34,7%"), l(S, "Aberdeen", "29,8%"))),
+        Ore("corundum", "Corundum", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, 0.10, 50, 0.07, 35, true, 3_700, 96, 4225, null, null,
+            listOf(l(S, "Aberdeen", "29,8%"), l(S, "Arial", "22%"), l(S, "HUR-L2", "12,4%"), l(S, "ARC-L1", "12,4%"))),
+        Ore("iron", "Iron", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.40, 50, -0.29, 36, false, 3_400, 253, 4270, null, "4–6",
+            listOf(l(P, "Pyro V-c (Adir)", "43,5%"), l(P, "Pyro V-b", "36%"), l(P, "Pyro III (Bloom)", "35%"), l(S, "Magda", "34,8%"), l(N, "Glaciem Ring", "21%"))),
+        Ore("silicon", "Silicon", Rarity.COMMON, MineMethod.SHIP, Deposit.ASTEROID, -0.20, 50, -0.13, 45, false, 2_400, 78, 4255, null, "4–6",
+            listOf(l(P, "Pyro V-a", "36%"), l(P, "Pyro V-b", "36%"), l(S, "Daymar", "34,8%"), l(P, "Pyro V-d", "26,8%"))),
+        // ---- Самоцветы. Цена — aUEC за 1 единицу (1000 единиц = 1 SCU), scminer.rocks 5.0 ----
+        Ore("feynmaline", "Feynmaline", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.0, 200, 0.0, 200, false, 343, null, 4000, null, "10–25",
+            listOf(l(P, "Pyro IV", "100% ROC-месторождений"), l(N, "Nyx I"), l(S, "Lyria, Magda")), unitPrice = true),
+        Ore("beradom", "Beradom", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.0, 0, 0.0, 0, false, 145, null, 4000, null, "10–21",
+            listOf(l(P, "Pyro I", "100% ROC-месторождений"), l(S, "Lyria, Magda")), unitPrice = true),
+        Ore("glacosite", "Glacosite", Rarity.GEM, MineMethod.ROC, Deposit.SURFACE, 0.10, 0, 0.10, 0, false, 99, null, 4000, null, "10–21",
+            listOf(l(P, "Pyro II (Monox)", "100% ROC-месторождений"), l(N, "Nyx I"), l(S, "Lyria, Magda")), unitPrice = true),
+        Ore("hadanite", "Hadanite", Rarity.GEM, MineMethod.ROC_HAND, Deposit.CAVE, 0.0, 200, 0.0, 200, false, 553, null, 3000, null, "10–25",
+            listOf(l(S, "Aberdeen", "6%"), l(P, "Pyro I", "6%"), l(S, "Пещеры Hathor", "3,2%"), l(S, "Magda")), unitPrice = true),
+        Ore("aphorite", "Aphorite", Rarity.GEM, MineMethod.ROC_HAND, Deposit.CAVE, 0.0, 0, 0.0, 0, false, 101, null, 3000, null, "10–21",
+            listOf(l(N, "Интерьеры станций Breaker", "75%"), l(P, "Pyro III (Bloom)", "61,1%"), l(S, "Пещеры Hathor", "30,2%"), l(N, "Nyx I")), unitPrice = true),
+        Ore("dolivine", "Dolivine", Rarity.GEM, MineMethod.ROC_HAND, Deposit.CAVE, 0.10, 0, 0.10, 0, false, 146, null, 3000, null, "10–21",
+            listOf(l(S, "Calliope", "36,9%"), l(P, "Pyro III (Bloom)", "36,9%"), l(S, "Пещеры Hathor", "18,3%"), l(N, "Nyx I")), unitPrice = true),
+        Ore("carinite", "Carinite", Rarity.GEM, MineMethod.ROC_HAND, Deposit.CAVE, 0.50, 300, 0.50, 300, false, null, null, 3000, "цена: товарный рынок / не опубликована", null,
+            listOf(l(S, "Пещеры Hathor", "100%")), unitPrice = true),
+        Ore("janalite", "Janalite", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.30, 300, 0.30, 300, false, 1_565, null, 3000, null, "10–25",
+            listOf(l(S, "Calliope", "2%"), l(P, "Pyro III (Bloom)", "2%"), l(S, "Lyria — только пещеры")), unitPrice = true),
+        Ore("sadaryx", "Sadaryx", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 200, 0.0, 200, false, 500, null, 3000, "нужен для крафта лазеров", null,
+            listOf(l(N, "Интерьеры станций Breaker", "25%"), l(N, "Берега Nyx I с водными растениями")), unitPrice = true),
+        Ore("jaclium", "Jaclium", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.50, 100, 0.50, 100, false, 22_571, null, 3000, null, null,
+            listOf(l(S, "Пещеры Hathor", "19,5%")), unitPrice = true),
+        Ore("saldynium", "Saldynium", Rarity.GEM, MineMethod.HAND, Deposit.CAVE, 0.0, 100, 0.0, 100, false, 34_000, null, 3000, null, null,
+            listOf(l(S, "Пещеры Hathor", "15,8% — единственное место")), unitPrice = true),
     )
 
     /** Прочие сигнатуры, которые попадаются при сканировании. */

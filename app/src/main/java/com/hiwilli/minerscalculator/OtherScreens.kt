@@ -1,6 +1,11 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -14,70 +19,163 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
-// ---------------- Таблица сигнатур ----------------
+// ---------------- Сигнатуры ----------------
+
+private val CardBg = Color(0xFF15181C)
+private val TileBg = Color(0xFF1B1F24)
+private val Cyan = Color(0xFF2BB6D6)
+private val Money = Color(0xFF22C55E)
 
 private data class SigRow(val name: String, val base: Int, val color: Color, val selected: Boolean, val note: String?)
 
 /**
- * Таблица сигнатур. В горизонтальной ориентации — две половины рядом, чтобы всё поместилось на один экран.
+ * Сигнатуры (scminer.rocks, патч 5.0). Режим «Карточки» — карточка руды с сигнатурами для 1–10 камней,
+ * в горизонтальной ориентации список руд слева и карточка справа на одном экране. Режим «Таблица» — все руды сразу.
  */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SignatureTableScreen(state: AppState) {
     var onlySelected by remember { mutableStateOf(false) }
+    var tableMode by remember { mutableStateOf(false) }
     val sel = state.selectedOres.toSet()
-    val rows = buildList {
-        Mining.signatureBases().forEach { (base, ores) ->
-            val shown = if (onlySelected) ores.filter { it.id in sel } else ores
-            if (shown.isEmpty()) return@forEach
-            add(SigRow(shown.joinToString("/") { it.name }, base, rarityColor(shown.maxBy { it.rarity.rank }.rarity), shown.any { it.id in sel },
-                shown.firstNotNullOfOrNull { it.signatureNote }))
-        }
-        if (!onlySelected) Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Color(0xFF9AA5B1), false, null)) }
-    }.sortedBy { it.base }
+    val ores = Catalog.ores.filter { it.signature != null }.filter { !onlySelected || it.id in sel }.sortedBy { it.signature }
     BoxWithConstraints(Modifier.fillMaxSize().padding(horizontal = 4.dp)) {
         val wide = maxWidth > 600.dp
-        val mult = if (wide) 8 else 6
         Column(Modifier.fillMaxSize()) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = onlySelected, onClick = { onlySelected = !onlySelected }, label = { Text("Только выбранные", fontSize = 12.sp) })
+                FilterChip(selected = !tableMode, onClick = { tableMode = false }, label = { Text("Карточки", fontSize = 12.sp) })
+                Spacer(Modifier.width(4.dp))
+                FilterChip(selected = tableMode, onClick = { tableMode = true }, label = { Text("Таблица", fontSize = 12.sp) })
                 Spacer(Modifier.width(8.dp))
-                TextButton(onClick = { state.showSignature = true }) { Text("Ввести сигнатуру…", fontSize = 12.sp) }
-                if (!wide) Small("Поверните телефон — таблица поместится на экран")
+                FilterChip(selected = onlySelected, onClick = { onlySelected = !onlySelected }, label = { Text("Только выбранные", fontSize = 12.sp) })
+                Spacer(Modifier.width(4.dp))
+                TextButton(onClick = { state.showSignature = true }) { Text("Ввести число…", fontSize = 12.sp) }
             }
-            if (wide) {
-                val half = (rows.size + 1) / 2
-                Row(Modifier.fillMaxSize()) {
-                    SigTable(rows.take(half), mult, Modifier.weight(1f))
-                    Spacer(Modifier.width(6.dp))
-                    SigTable(rows.drop(half), mult, Modifier.weight(1f))
-                }
-            } else {
-                SigTable(rows, mult, Modifier.fillMaxSize().verticalScroll(rememberScrollState()))
+            if (ores.isEmpty()) { Small("Нет выбранных руд с известной сигнатурой."); return@Column }
+            if (tableMode) SigMatrix(state, ores, wide) else SigCards(state, ores, wide)
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun SigCards(state: AppState, ores: List<Ore>, wide: Boolean) {
+    val pager = rememberPagerState { ores.size }
+    val scope = rememberCoroutineScope()
+    val list: @Composable (Modifier) -> Unit = { mod ->
+        if (wide) {
+            Column(mod.verticalScroll(rememberScrollState())) {
+                ores.forEachIndexed { i, o -> OreListItem(o, i == pager.currentPage, o.id in state.selectedOres) { scope.launch { pager.animateScrollToPage(i) } } }
             }
+        } else {
+            Row(mod.horizontalScroll(rememberScrollState())) {
+                ores.forEachIndexed { i, o -> OreListItem(o, i == pager.currentPage, o.id in state.selectedOres) { scope.launch { pager.animateScrollToPage(i) } } }
+            }
+        }
+    }
+    if (wide) {
+        Row(Modifier.fillMaxSize()) {
+            list(Modifier.width(150.dp).fillMaxHeight())
+            Spacer(Modifier.width(6.dp))
+            HorizontalPager(pager, Modifier.weight(1f).fillMaxHeight()) { page -> ReferenceCard(ores[page], wide = true) }
+        }
+    } else {
+        Column(Modifier.fillMaxSize()) {
+            list(Modifier.fillMaxWidth())
+            HorizontalPager(pager, Modifier.fillMaxSize()) { page -> ReferenceCard(ores[page], wide = false) }
         }
     }
 }
 
 @Composable
-private fun SigTable(rows: List<SigRow>, mult: Int, modifier: Modifier) {
-    Column(modifier) {
+private fun OreListItem(o: Ore, current: Boolean, selected: Boolean, onClick: () -> Unit) {
+    Row(Modifier.padding(1.dp).background(if (current) Cyan.copy(alpha = 0.25f) else Color.Transparent, RoundedCornerShape(6.dp)).clickable(onClick = onClick)
+        .padding(horizontal = 6.dp, vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text((if (selected) "● " else "") + o.name, fontSize = 12.sp, color = rarityColor(o.rarity), maxLines = 1, modifier = Modifier.weight(1f, fill = false))
+        Spacer(Modifier.width(4.dp))
+        Text("${o.signature}", fontSize = 11.sp, color = MaterialTheme.colorScheme.outline)
+    }
+}
+
+/** Карточка руды в стиле справочной карточки scminer: цена и сигнатуры для 1–10 камней. */
+@Composable
+fun ReferenceCard(o: Ore, wide: Boolean) {
+    val base = o.signature ?: return
+    Column(Modifier.fillMaxSize().padding(2.dp).background(CardBg, RoundedCornerShape(10.dp))
+        .border(1.dp, Cyan.copy(alpha = 0.8f), RoundedCornerShape(10.dp)).padding(horizontal = 14.dp, vertical = if (wide) 8.dp else 12.dp)) {
+        Row(verticalAlignment = Alignment.Bottom) {
+            Column(Modifier.weight(1f)) {
+                Text("■ ${o.rarity.title.uppercase()} · ${o.method.title.uppercase()}", fontSize = 10.sp, color = Cyan, fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
+                Text(o.name.uppercase(), fontSize = if (wide) 26.sp else 30.sp, fontWeight = FontWeight.Black, color = Color(0xFFF3F4F6), maxLines = 1)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text(if (o.unitPrice) "ЦЕНА ЗА ЕДИНИЦУ" else "ЦЕНА ЗА SCU", fontSize = 10.sp, color = Color(0xFF9CA3AF), fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
+                Text(o.price?.let { Mining.money(it) } ?: "—", fontSize = if (wide) 22.sp else 24.sp, fontWeight = FontWeight.Bold, color = Money, fontFamily = FontFamily.Monospace)
+            }
+        }
+        HorizontalDivider(Modifier.padding(vertical = if (wide) 6.dp else 10.dp), color = Color(0xFF2A2F36))
+        val cols = if (wide) 5 else 2
+        val rows = 10 / cols
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            for (r in 0 until rows) {
+                Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    for (c in 0 until cols) {
+                        val n = r * cols + c + 1
+                        SigTile(n, base * n, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+        }
+        Spacer(Modifier.height(4.dp))
+        Text("ⓘ СИГНАТУРА = ${base} × ЧИСЛО КАМНЕЙ В СКОПЛЕНИИ" + (o.cluster?.let { " · ОБЫЧНО $it" } ?: "") +
+            " · КАМЕНЬ ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" + (o.signatureNote?.let { " · ${it.uppercase()}" } ?: ""),
+            fontSize = 9.sp, color = Color(0xFF6B7280), fontFamily = FontFamily.Monospace, maxLines = 2, lineHeight = 11.sp)
+    }
+}
+
+@Composable
+private fun SigTile(n: Int, value: Int, modifier: Modifier) {
+    Box(modifier.background(TileBg, RoundedCornerShape(6.dp)).border(1.dp, Color(0xFF2A2F36), RoundedCornerShape(6.dp))) {
+        Text("${n}X", Modifier.align(Alignment.TopEnd).background(Color(0xFF22323A), RoundedCornerShape(bottomStart = 4.dp, topEnd = 6.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+            fontSize = 9.sp, color = Color(0xFF9CA3AF), fontFamily = FontFamily.Monospace)
+        Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
+            Text("СИГНАТУРА", fontSize = 9.sp, color = Color(0xFF9CA3AF), fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
+            Text(String.format("%,d", value), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFamily = FontFamily.Monospace)
+        }
+    }
+}
+
+/** Компактная матрица: все руды × 1–10 камней. */
+@Composable
+private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
+    val sel = state.selectedOres.toSet()
+    val rows = buildList {
+        ores.groupBy { it.signature!! }.toSortedMap().forEach { (base, os) ->
+            add(SigRow(os.joinToString("/") { it.name }, base, rarityColor(os.maxBy { it.rarity.rank }.rarity), os.any { it.id in sel }, null))
+        }
+        Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Color(0xFF9AA5B1), false, null)) }
+    }.sortedBy { it.base }
+    val mult = if (wide) 10 else 6
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth()) {
-            Cell("Руда", true, 2.1f)
+            Cell("Руда", true, 2.4f)
             (1..mult).forEach { Cell("×$it", true) }
         }
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth().background(if (r.selected) Accent.copy(alpha = 0.18f) else Color.Transparent)) {
-                Text(r.name + if (r.note != null && r.base == 4900) " ?" else "", Modifier.weight(2.1f), fontSize = 10.5.sp, color = r.color, maxLines = 1, lineHeight = 12.sp)
+                Text(r.name, Modifier.weight(2.4f), fontSize = 10.5.sp, color = r.color, maxLines = 1, lineHeight = 12.sp)
                 (1..mult).forEach { n -> Text("${r.base * n}", Modifier.weight(1f), fontSize = 10.5.sp, maxLines = 1, lineHeight = 12.sp) }
             }
         }
-        Small("Сигнатура месторождения = сигнатура камня × число камней. «?» — 4900 по SCUplift 5.0, не подтверждено. Самоцветы ROC — 4000, ручные — 3000.", MaterialTheme.colorScheme.outline)
+        Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", MaterialTheme.colorScheme.outline)
     }
 }
 
@@ -104,7 +202,7 @@ fun SignatureDialog(state: AppState, onClose: () -> Unit) {
                             color = m.ores.firstOrNull()?.let { rarityColor(it.rarity) } ?: MaterialTheme.colorScheme.onSurface)
                         m.ores.forEach { o ->
                             Small("${o.name}: ${o.rarity.title}, ${o.method.title}, типичный камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" +
-                                (o.price?.let { ", ${Mining.money(it)} aUEC/SCU" } ?: ""))
+                                (o.priceText?.let { ", $it" } ?: ""))
                             OreVerdict(state, ship, plans, o)
                         }
                         if (m.ores.size > 1) Small("Несколько руд с одной базой — уточните составом при сканировании камня.", MaterialTheme.colorScheme.outline)
@@ -140,7 +238,7 @@ fun LocationsScreen(state: AppState) {
             val locs = o.locations.filter { it.system in state.systems }
             if (locs.isEmpty()) return@items
             SectionCard(o.name) {
-                Small("${o.rarity.title} · ${o.method.title} · ${o.deposit.title}" + (o.price?.let { " · ${Mining.money(it)} aUEC/SCU" } ?: "") +
+                Small("${o.rarity.title} · ${o.method.title} · ${o.deposit.title}" + (o.priceText?.let { " · $it" } ?: "") +
                     (o.recipes?.let { " · рецептов: $it" } ?: ""))
                 locs.forEach { Small("${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: ""), MaterialTheme.colorScheme.onSurface) }
             }
@@ -168,6 +266,11 @@ fun CatalogScreen(state: AppState) {
                         CatalogRow(l.name, "${l.maxPower.toInt()} · сопр. ${Mining.pct(l.resist)} · окно ${Mining.pct(l.window)} · слотов ${l.slots} · " + priceLabel(l.source, false)) { info = Item.L(l) }
                     }
                 }
+            }
+        }
+        item {
+            SectionCard("Лазеры S0 (наземная техника)") {
+                Catalog.gemLasers.forEach { g -> CatalogRow(g.name, g.vehicle + " · " + priceLabel(g.source, false)) { info = Item.GL(g) } }
             }
         }
         item {
