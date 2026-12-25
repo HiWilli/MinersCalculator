@@ -1,0 +1,167 @@
+package com.hiwilli.minerscalculator
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+val Accent = Color(0xFFFF8A3D)
+val Good = Color(0xFF6BCB77)
+val Warn = Color(0xFFF2B640)
+val Bad = Color(0xFFFF6B6B)
+
+fun rarityColor(r: Rarity) = when (r) {
+    Rarity.COMMON -> Color(0xFFB0B7C3)
+    Rarity.UNCOMMON -> Color(0xFF6BCB77)
+    Rarity.RARE -> Color(0xFF4D96FF)
+    Rarity.EPIC -> Color(0xFFB980F0)
+    Rarity.LEGENDARY -> Color(0xFFFFB347)
+    Rarity.GEM -> Color(0xFF4DD0E1)
+}
+
+@Composable
+fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+    Card(modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
+        Column(Modifier.padding(10.dp)) {
+            Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
+                Text(title, fontWeight = FontWeight.Bold, color = Accent, modifier = Modifier.weight(1f))
+                trailing?.invoke()
+            }
+            Spacer(Modifier.height(4.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun Tag(text: String, color: Color = MaterialTheme.colorScheme.secondaryContainer, onClick: (() -> Unit)? = null) {
+    Box(
+        Modifier.padding(end = 4.dp, bottom = 4.dp).background(color, RoundedCornerShape(6.dp))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) { Text(text, fontSize = 12.sp, color = Color.White) }
+}
+
+@Composable
+fun Small(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, fontSize = 12.sp, color = color, lineHeight = 15.sp)
+
+/** Простой выпадающий список. */
+@Composable
+fun <T> Picker(label: String, items: List<T>, selected: T, title: (T) -> String, modifier: Modifier = Modifier, onPick: (T) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box(modifier) {
+        OutlinedButton(onClick = { open = true }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) {
+            Text("$label${title(selected)} ▾", fontSize = 13.sp, maxLines = 1)
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            items.forEach { item ->
+                DropdownMenuItem(text = { Text(title(item), fontSize = 14.sp) }, onClick = { open = false; onPick(item) })
+            }
+        }
+    }
+}
+
+/** Карточка предмета: характеристики, где купить, крафт и чертёж. */
+sealed class Item {
+    data class L(val laser: Laser) : Item()
+    data class M(val module: Module) : Item()
+    data class G(val gadget: Gadget) : Item()
+    data class S(val ship: Ship) : Item()
+    data class P(val pod: OrePod) : Item()
+}
+
+@Composable
+fun ItemInfoDialog(item: Item, onClose: () -> Unit) {
+    val (title, stats, source) = when (item) {
+        is Item.L -> Triple(item.laser.name + " (S${item.laser.size}, ${item.laser.maker})", laserStats(item.laser), item.laser.source)
+        is Item.M -> Triple(item.module.name + if (item.module.active) " (активный)" else " (пассивный)", moduleStats(item.module), item.module.source)
+        is Item.G -> Triple(item.gadget.name + " (гаджет на камень)", gadgetStats(item.gadget), item.gadget.source)
+        is Item.S -> Triple(item.ship.name, shipStats(item.ship), item.ship.source)
+        is Item.P -> Triple(item.pod.name, listOf("Ёмкость: ${item.pod.capacityTotal} SCU (${item.pod.podsText})"), item.pod.source)
+    }
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Закрыть") } },
+        title = { Text(title, fontSize = 18.sp) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                stats.forEach { Small(it, MaterialTheme.colorScheme.onSurface) }
+                Spacer(Modifier.height(8.dp))
+                SourceBlock(source)
+            }
+        })
+}
+
+@Composable
+fun SourceBlock(source: Source) {
+    Text("Доступность: ${source.availability}", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    source.note?.let { Small(it) }
+    if (source.shops.isNotEmpty()) {
+        Spacer(Modifier.height(4.dp))
+        Text("Где купить (aUEC):", fontSize = 13.sp, color = Accent)
+        source.shops.forEach { Small("• $it") }
+    }
+    source.recipe?.let { r ->
+        Spacer(Modifier.height(4.dp))
+        Text("Крафт — материалы:", fontSize = 13.sp, color = Accent)
+        r.materials.forEach { Small("• $it") }
+        r.note?.let { Small(it) }
+    }
+    source.blueprint?.let {
+        Spacer(Modifier.height(4.dp))
+        Text("Чертёж:", fontSize = 13.sp, color = Accent)
+        Small(it)
+    }
+}
+
+fun laserStats(l: Laser): List<String> = buildList {
+    add("Мощность ${l.minPower.toInt()}–${l.maxPower.toInt()}, слотов модулей: ${l.slots}")
+    add("Сопротивление ${Mining.pct(l.resist)}, нестабильность ${Mining.pct(l.instab)}, окно ${Mining.pct(l.window)}")
+    add("Скорость заряда ${Mining.pct(l.chargeRate)}, инертные ${Mining.pct(l.inert)}, извлечение ${l.extract.toInt()}")
+    add("Дальность: оптимальная ${l.optRange} м, максимальная ${l.maxRange} м")
+    l.note?.let { add(it) }
+}
+
+fun moduleStats(m: Module): List<String> = buildList {
+    val parts = listOfNotNull(
+        m.power.takeIf { it != 0.0 }?.let { "мощность ${Mining.pct(it)}" },
+        m.resist.takeIf { it != 0.0 }?.let { "сопротивление ${Mining.pct(it)}" },
+        m.instab.takeIf { it != 0.0 }?.let { "нестабильность ${Mining.pct(it)}" },
+        m.window.takeIf { it != 0.0 }?.let { "окно ${Mining.pct(it)}" },
+        m.extract.takeIf { it != 0.0 }?.let { "извлечение ${Mining.pct(it)}" },
+        m.chargeRate.takeIf { it != 0.0 }?.let { "скорость заряда ${Mining.pct(it)}" },
+        m.inert.takeIf { it != 0.0 }?.let { "инертные ${Mining.pct(it)}" },
+        m.overcharge.takeIf { it != 0.0 }?.let { "перезаряд ${Mining.pct(it)}" },
+        m.shatter.takeIf { it != 0.0 }?.let { "урон при раскалывании ${Mining.pct(it)}" },
+    )
+    add(parts.joinToString(", ").replaceFirstChar { it.uppercase() })
+    if (m.active) add("Заряды: ${m.uses} × ${m.duration} с")
+}
+
+fun gadgetStats(g: Gadget): List<String> = buildList {
+    val parts = listOfNotNull(
+        g.resist.takeIf { it != 0.0 }?.let { "сопротивление ${Mining.pct(it)}" },
+        g.instab.takeIf { it != 0.0 }?.let { "нестабильность ${Mining.pct(it)}" },
+        g.window.takeIf { it != 0.0 }?.let { "окно ${Mining.pct(it)}" },
+        g.chargeRate.takeIf { it != 0.0 }?.let { "скорость заряда ${Mining.pct(it)}" },
+        g.cluster.takeIf { it != 0.0 }?.let { "группировка руды ${Mining.pct(it)}" },
+    )
+    add(parts.joinToString(", ").replaceFirstChar { it.uppercase() })
+    add(g.advice)
+    add("Один гаджет на камень: второй приводит к взрыву.")
+}
+
+fun shipStats(s: Ship): List<String> = buildList {
+    add("Экипаж до ${s.maxCrew}; лазеров: ${s.turrets}" + if (s.laserSize > 0) " × S${s.laserSize}" else " (S0/ROC)")
+    if (s.defaultLasers.isNotEmpty()) add("Стоковые лазеры: " + s.defaultLasers.joinToString { Catalog.laser(it).name })
+    add("Трюм руды: ${s.stockPod.capacityTotal} SCU (${s.stockPod.podsText})")
+    s.craftedPod?.let { add("Крафтовые поды: ${it.name}, ${it.capacityTotal} SCU (${it.podsText})") }
+    addAll(s.notes)
+}

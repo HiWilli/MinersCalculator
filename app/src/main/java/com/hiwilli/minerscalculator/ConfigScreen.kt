@@ -1,0 +1,331 @@
+package com.hiwilli.minerscalculator
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlin.math.roundToInt
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ConfigScreen(state: AppState) {
+    val ship = state.ship
+    val ores = state.ores
+    var info by remember { mutableStateOf<Item?>(null) }
+    var pickOres by remember { mutableStateOf(false) }
+    var edit by remember { mutableStateOf<Int?>(null) }
+    val auto = remember(state.shipId, state.selectedOres, state.crew, state.allowCraft) { Mining.optimize(ship, ores, state.crew, state.allowCraft) }
+    val plans = auto.map { p ->
+        val ov = state.overrides[state.key(p.index)]
+        if (ov == null) p else p.copy(setup = ov.setup, gadget = ov.gadgetId?.let { Catalog.gadget(it) })
+    }
+
+    LazyColumn(Modifier.fillMaxSize().padding(horizontal = 8.dp)) {
+        item {
+            SectionCard("Руды и минералы") {
+                FlowRow {
+                    ores.forEach { o ->
+                        Tag("${o.name} ✕", rarityColor(o.rarity).copy(alpha = 0.55f)) { state.selectedOres = state.selectedOres - o.id }
+                    }
+                    Tag("＋ добавить", Accent.copy(alpha = 0.7f)) { pickOres = true }
+                }
+                if (ores.isEmpty()) Small("Выберите одну или несколько руд.")
+            }
+        }
+        if (ship.gemsOnly) {
+            item { GemsCard(state, ship) }
+        } else {
+            items(plans) { p -> TurretCard(state, ship, p, plans, onInfo = { info = it }, onEdit = { edit = p.index }) }
+            item { LimitsCard(state, ship, plans) }
+            if (ores.isNotEmpty()) item { OreFitCard(state, ship, plans) }
+        }
+        item { PodCard(state, ship) { info = it } }
+        if (ores.isNotEmpty()) item {
+            SectionCard("Сигнатуры выбранных руд") { MiniSignatures(ores) }
+        }
+        if (ores.isNotEmpty()) item { LocationsCard(state, ores) }
+        item { Spacer(Modifier.height(24.dp)) }
+    }
+
+    info?.let { ItemInfoDialog(it) { info = null } }
+    if (pickOres) OrePickerDialog(state, ship) { pickOres = false }
+    edit?.let { idx ->
+        val p = plans[idx]
+        TurretEditor(ship, p, onClose = { edit = null }, onSave = { ov -> state.overrides[state.key(idx)] = ov; edit = null },
+            onReset = { state.overrides.remove(state.key(idx)); edit = null })
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mining.TurretPlan>, onInfo: (Item) -> Unit, onEdit: () -> Unit) {
+    val s = p.setup
+    val manual = state.overrides.containsKey(state.key(p.index))
+    val title = buildString {
+        append(if (ship.turrets > 1) "Турель ${p.index + 1}" else "Лазер")
+        p.goal?.let { append(" — ${it.profile.role}") }
+    }
+    SectionCard(title, trailing = {
+        if (manual) Tag("вручную", Warn.copy(alpha = 0.6f))
+        if (ship.turrets > 1) Tag(if (p.active) "активна" else "резерв", (if (p.active) Good else MaterialTheme.colorScheme.outline).copy(alpha = 0.5f))
+        TextButton(onClick = onEdit) { Text("Изменить", fontSize = 13.sp) }
+    }) {
+        FlowRow(verticalArrangement = Arrangement.Center) {
+            Tag("${s.laser.name}" + (s.quality?.let { " (крафт q$it)" } ?: ""), Accent.copy(alpha = 0.55f)) { onInfo(Item.L(s.laser)) }
+            s.modules.forEach { m -> Tag(m.name + if (m.active) " ⚡" else "", MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)) { onInfo(Item.M(m)) } }
+            repeat(s.laser.slots - s.modules.size) { Tag("пустой слот", MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) }
+            p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
+        }
+        p.goal?.let { g ->
+            Small("Для: " + g.ores.joinToString { it.name } + " — типичный камень до ${(g.resist * 100).roundToInt()}% сопротивления, нестабильность ${g.instab}")
+            Small("Гаджет: " + Mining.gadgetAdvice(g))
+        }
+        val pw = Mining.power(s)
+        Small("Мощность ${pw.roundToInt()} (без активных ${Mining.power(s, false).roundToInt()}), сопротивление ×${"%.2f".format(Mining.resistMult(s, null))}, " +
+            "окно ×${"%.2f".format(Mining.windowMult(s, null))}, нестабильность ×${"%.2f".format(Mining.instabMult(s, null))}, извлечение ${Mining.extraction(s).roundToInt()}")
+        Small("Мин. масса камня без перегрева ≈ ${Mining.fmt1(Mining.minMassTons(s))} т; дальность ${s.laser.optRange}/${s.laser.maxRange} м")
+        val stock = ship.defaultLasers.getOrNull(p.index)
+        val price = Mining.setupPrice(s, stock)
+        val craftOnly = (listOf(s.laser.source) + s.modules.map { it.source }).filter { !it.buyable && it.craftable }
+        Small("Стоимость сборки: ${Mining.money(price)} aUEC" + (if (s.laserId == stock) " (лазер стоковый)" else "") +
+            (if (craftOnly.isNotEmpty()) " + крафт: ${craftOnly.size} шт." else "") + (p.gadget?.source?.price?.let { " + гаджет ${Mining.money(it)}" } ?: ""))
+    }
+}
+
+/** Границы параметров камней, которые раскалывает текущая конфигурация. */
+@Composable
+fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
+    val k = ship.activeLasers(state.crew)
+    val options = buildList {
+        if (k > 1) add("Все активные ($k)" to plans.filter { it.active }.map { it.setup })
+        plans.forEach { add((if (ship.turrets > 1) "Турель ${it.index + 1}" else "Лазер") to listOf(it.setup)) }
+    }
+    var sel by remember(state.shipId, state.crew) { mutableIntStateOf(0) }
+    val (label, setups) = options[sel.coerceIn(0, options.lastIndex)]
+    val gadgets = listOf<Gadget?>(null) + listOf("boremax", "sabir", "optimax").map { Catalog.gadget(it) }
+    val minR = (state.ores.filter { it.method == MineMethod.SHIP }.minOfOrNull { it.rockResist } ?: 0.0)
+    val rows = (-4..9).map { it / 10.0 }.filter { it >= minOf(0.0, (minR * 10).toInt() / 10.0) }
+    SectionCard("Границы камней: до какой массы колется", trailing = {
+        if (options.size > 1) Picker("", options.indices.toList(), sel, { options[it].first }) { sel = it }
+    }) {
+        Small("$label; масса в тоннах" + if (state.safety) ", с запасом 10%" else "")
+        Row(Modifier.fillMaxWidth()) {
+            Cell("Сопрот.", true, 1.2f)
+            gadgets.forEach { Cell(it?.name ?: "без гаджета", true) }
+        }
+        rows.forEach { r ->
+            Row(Modifier.fillMaxWidth()) {
+                Cell("${(r * 100).roundToInt()}%", true, 1.2f)
+                gadgets.forEach { g -> Cell(Mining.fmt1(Mining.maxMassTons(setups, r, g, safety = state.safety))) }
+            }
+        }
+        Small("Расчёт: m = P·(a − b·R·M), коэффициенты калькулятора GrimHEX; при R ≤ 0 предел не растёт. Это оценка, не данные CIG.")
+    }
+}
+
+@Composable
+fun RowScope.Cell(text: String, header: Boolean = false, weight: Float = 1f) {
+    Text(text, Modifier.weight(weight).padding(vertical = 1.dp), fontSize = 12.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+        color = if (header) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+}
+
+/** Что может текущая конфигурация по каждой выбранной руде. */
+@Composable
+fun OreFitCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
+    SectionCard("Выбранные руды и текущая конфигурация") {
+        state.ores.forEach { o -> OreVerdict(state, ship, plans, o) }
+    }
+}
+
+@Composable
+fun OreVerdict(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>, o: Ore) {
+    if (o.method != MineMethod.SHIP) {
+        Small("• ${o.name}: ${o.method.title} — " + if (o.method == MineMethod.HAND) "мультитул Pyro RYT с насадкой OreBit" else "Greycat ROC / ROC-DS", Warn)
+        return
+    }
+    if (ship.gemsOnly) { Small("• ${o.name}: нужен корабль, а не ROC", Bad); return }
+    val k = ship.activeLasers(state.crew)
+    val prof = Mining.profileOf(o)
+    val sabir = Catalog.gadget("sabir")
+    val line = if (k > 1) {
+        val act = plans.filter { it.active }.map { it.setup }
+        val lim = Mining.maxMassTons(act, o.rockResist, null, safety = state.safety)
+        val limS = Mining.maxMassTons(act, o.rockResist, sabir, safety = state.safety)
+        "экипажем ($k лазера) до ${Mining.fmt1(lim)} т, с Sabir до ${Mining.fmt1(limS)} т"
+    } else {
+        val best = plans.maxBy { Mining.maxMassTons(listOf(it.setup), o.rockResist, null) }
+        val own = plans.firstOrNull { it.goal?.profile == prof } ?: best
+        val lim = Mining.maxMassTons(listOf(own.setup), o.rockResist, null, safety = state.safety)
+        val limS = Mining.maxMassTons(listOf(own.setup), o.rockResist, sabir, safety = state.safety)
+        (if (ship.turrets > 1) "турель ${own.index + 1}: " else "") + "до ${Mining.fmt1(lim)} т, с Sabir до ${Mining.fmt1(limS)} т"
+    }
+    val opt = plans.any { it.goal?.profile == prof } || ship.turrets == 1
+    Small("• ${o.name} (${o.rarity.title}): типичный камень ${(o.rockResist * 100).roundToInt()}%" + (if (o.rockEstimated) "~" else "") +
+        " / ${o.rockInstab} — $line" + if (opt) "" else " (не оптимальная турель)",
+        if (opt) MaterialTheme.colorScheme.onSurface else Warn)
+}
+
+@Composable
+fun PodCard(state: AppState, ship: Ship, onInfo: (Item) -> Unit) {
+    SectionCard("Ёмкости для руды") {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Tag("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", if (!state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
+            ship.craftedPod?.let { cp ->
+                Tag("${cp.name}: ${cp.capacityTotal} SCU (крафт)", if (state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = true; onInfo(Item.P(cp)) }
+            }
+        }
+        ship.craftedPod?.let { Small("Крафтовые поды: ${it.podsText}. Нажмите, чтобы увидеть рецепт и чертёж.") }
+    }
+}
+
+@Composable
+fun GemsCard(state: AppState, ship: Ship) {
+    SectionCard("${ship.name}: самоцветы") {
+        ship.notes.forEach { Small(it) }
+        Small("Самоцветы мелкие и мягкие: камни колются любой стоковой турелью, расчёт пределов не нужен. Характеристик лазеров S0 в открытых базах нет.")
+        Catalog.gemLasers.forEach { (n, src) -> Small("• $n — ${src.availability}" + (src.blueprint?.let { "; чертёж: $it" } ?: "")) }
+    }
+}
+
+@Composable
+fun MiniSignatures(ores: List<Ore>) {
+    Row(Modifier.fillMaxWidth()) {
+        Cell("Руда", true, 1.6f)
+        (1..6).forEach { Cell("×$it", true) }
+    }
+    ores.filter { it.signature != null }.forEach { o ->
+        Row(Modifier.fillMaxWidth()) {
+            Cell(o.name, false, 1.6f)
+            (1..6).forEach { Cell("${o.signature!! * it}") }
+        }
+    }
+    ores.filter { it.signature == null }.forEach { Small("${it.name}: ${it.signatureNote}") }
+}
+
+@Composable
+fun LocationsCard(state: AppState, ores: List<Ore>) {
+    SectionCard("Где добывать") {
+        SystemFilter(state)
+        ores.forEach { o ->
+            val locs = o.locations.filter { it.system in state.systems }
+            Text(o.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
+            if (locs.isEmpty()) Small("  нет в выбранных системах")
+            locs.forEach { Small("  ${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: "")) }
+        }
+        Small("Доля — процент камней с этой рудой в локации (Mining Material Finder, SCUplift 5.0).")
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun SystemFilter(state: AppState) {
+    FlowRow {
+        StarSystem.entries.forEach { s ->
+            val on = s in state.systems
+            FilterChip(selected = on, onClick = { state.systems = if (on) state.systems - s else state.systems + s }, label = { Text(s.title, fontSize = 12.sp) },
+                modifier = Modifier.padding(end = 4.dp))
+        }
+    }
+}
+
+@Composable
+fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
+    var query by remember { mutableStateOf("") }
+    val list = Catalog.ores.filter { if (ship.gemsOnly) it.method != MineMethod.SHIP else true }
+        .filter { query.isBlank() || it.name.contains(query, true) }
+        .sortedWith(compareByDescending<Ore> { it.rarity.rank }.thenBy { it.name })
+    AlertDialog(onDismissRequest = onClose, confirmButton = { TextButton(onClick = onClose) { Text("Готово") } },
+        title = { Text("Руды и минералы") },
+        text = {
+            Column {
+                OutlinedTextField(query, { query = it }, label = { Text("Поиск") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                    list.forEach { o ->
+                        val on = o.id in state.selectedOres
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+                            Checkbox(checked = on, onCheckedChange = { state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id })
+                            Column {
+                                Text(o.name, color = rarityColor(o.rarity), fontSize = 14.sp)
+                                Small("${o.rarity.title} · ${o.method.title} · камень ${(o.rockResist * 100).roundToInt()}% / ${o.rockInstab}" +
+                                    (o.price?.let { " · ${Mining.money(it)} aUEC/SCU" } ?: ""))
+                            }
+                        }
+                    }
+                }
+            }
+        })
+}
+
+/** Ручная замена компонентов турели на совместимые. */
+@Composable
+fun TurretEditor(ship: Ship, plan: Mining.TurretPlan, onClose: () -> Unit, onSave: (TurretOverride) -> Unit, onReset: () -> Unit) {
+    var laserId by remember { mutableStateOf(plan.setup.laserId) }
+    val laser = Catalog.laser(laserId)
+    var mods by remember { mutableStateOf(plan.setup.moduleIds) }
+    var gadget by remember { mutableStateOf(plan.gadget?.id) }
+    var crafted by remember { mutableStateOf(plan.setup.quality != null) }
+    var quality by remember { mutableFloatStateOf((plan.setup.quality ?: 700).toFloat()) }
+    var info by remember { mutableStateOf<Item?>(null) }
+    val slots = List(laser.slots) { mods.getOrNull(it) }
+    val setup = LaserSetup(laserId, slots.filterNotNull(), if (crafted) quality.roundToInt() else null)
+
+    AlertDialog(onDismissRequest = onClose,
+        confirmButton = { TextButton(onClick = { onSave(TurretOverride(setup, gadget)) }) { Text("Сохранить") } },
+        dismissButton = { Row { TextButton(onClick = onReset) { Text("Авто") }; TextButton(onClick = onClose) { Text("Отмена") } } },
+        title = { Text(if (ship.turrets > 1) "Турель ${plan.index + 1}" else "Лазер", fontSize = 18.sp) },
+        text = {
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text("Лазер (S${ship.laserSize})", color = Accent, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Picker("", Catalog.lasersOfSize(ship.laserSize), laser, { it.name + " · " + priceLabel(it.source, it.id in ship.defaultLasers) }) {
+                        laserId = it.id; mods = mods.take(it.slots); if (!it.source.craftable) crafted = false
+                    }
+                    TextButton(onClick = { info = Item.L(laser) }) { Text("ⓘ") }
+                }
+                if (laser.source.craftable) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(crafted, { crafted = it }); Small("Крафтовый, качество ${quality.roundToInt()} → мощность ×${"%.2f".format(Mining.qualityMult(quality.roundToInt()))}")
+                    }
+                    if (crafted) Slider(quality, { quality = it }, valueRange = 0f..1000f, steps = 19)
+                }
+                Text("Модули (${laser.slots} слота)", color = Accent, fontSize = 13.sp)
+                if (laser.slots == 0) Small("У этого лазера нет слотов модулей.")
+                slots.forEachIndexed { i, cur ->
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Picker("${i + 1}: ", listOf<Module?>(null) + Catalog.modules, cur?.let { Catalog.module(it) },
+                            { it?.let { m -> m.name + (if (m.active) " ⚡" else "") + " · " + priceLabel(m.source, false) } ?: "— пусто —" }) { m ->
+                            val l = slots.toMutableList(); l[i] = m?.id; mods = l.filterNotNull()
+                        }
+                        cur?.let { id -> TextButton(onClick = { info = Item.M(Catalog.module(id)) }) { Text("ⓘ") } }
+                    }
+                }
+                Text("Гаджет на камень", color = Accent, fontSize = 13.sp)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Picker("", listOf<Gadget?>(null) + Catalog.gadgets, gadget?.let { Catalog.gadget(it) }, { it?.let { g -> g.name + " · " + priceLabel(g.source, false) } ?: "без гаджета" }) { gadget = it?.id }
+                    gadget?.let { id -> TextButton(onClick = { info = Item.G(Catalog.gadget(id)) }) { Text("ⓘ") } }
+                }
+                Spacer(Modifier.height(6.dp))
+                val g = gadget?.let { Catalog.gadget(it) }
+                Small("Предел при 30% / 60%: ${Mining.fmt1(Mining.maxMassTons(listOf(setup), 0.3, g))} т / ${Mining.fmt1(Mining.maxMassTons(listOf(setup), 0.6, g))} т; " +
+                    "окно ×${"%.2f".format(Mining.windowMult(setup, g))}, извлечение ${Mining.extraction(setup).roundToInt()}")
+                Small("Стоимость: ${Mining.money(Mining.setupPrice(setup, ship.defaultLasers.getOrNull(plan.index)) + (g?.source?.price ?: 0))} aUEC")
+            }
+        })
+    info?.let { ItemInfoDialog(it) { info = null } }
+}
+
+fun priceLabel(s: Source, stock: Boolean): String = when {
+    stock -> "стоковый"
+    s.price != null && s.craftable -> "${Mining.money(s.price)} / крафт"
+    s.price != null -> Mining.money(s.price)
+    s.craftable -> "только крафт"
+    else -> "нет в продаже"
+}
