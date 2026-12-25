@@ -1,5 +1,7 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.clickable
@@ -333,6 +335,7 @@ fun SystemFilter(state: AppState) {
 
 @Composable
 fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
+    val hideKb = rememberHideKeyboard()
     var query by remember { mutableStateOf("") }
     val list = Catalog.ores.filter { if (ship.gemsOnly) it.method != MineMethod.SHIP else true }
         .filter { OreSearch.matches(it, query) }
@@ -346,8 +349,10 @@ fun OrePickerDialog(state: AppState, ship: Ship, onClose: () -> Unit) {
                 Column(Modifier.heightIn(max = 420.dp).hideKeyboardOnScroll().verticalScroll(rememberScrollState())) {
                     list.forEach { o ->
                         val on = o.id in state.selectedOres
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-                            Checkbox(checked = on, onCheckedChange = { state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id })
+                        // Нажатие по всей строке (галочка, значок, название, подпись) переключает руду.
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()
+                            .toggleable(value = on, role = Role.Checkbox) { hideKb(); state.selectedOres = if (on) state.selectedOres - o.id else state.selectedOres + o.id }) {
+                            Checkbox(checked = on, onCheckedChange = null, modifier = Modifier.padding(12.dp))
                             GearGlyph(Gear.ROCK, rarityColor(o.rarity), o.id.hashCode()); Spacer(Modifier.width(6.dp))
                             Column {
                                 Row(verticalAlignment = Alignment.Bottom) {
