@@ -1,6 +1,10 @@
 package com.hiwilli.minerscalculator
 
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.background
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -71,7 +75,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
     val manual = state.overrides.containsKey(state.key(p.index))
     val title = buildString {
         append(if (ship.turrets > 1) "Турель ${p.index + 1}" else "Лазер")
-        p.goal?.let { append(" — ${it.profile.role}") }
+        p.goal?.let { append(" · ${it.profile.role}") }
     }
     SectionCard(title, trailing = {
         if (manual) Tag("вручную", Warn.copy(alpha = 0.6f))
@@ -85,6 +89,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
             p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
         }
         p.goal?.let { g ->
+            Small("Цель: ${g.profile.aim}", MaterialTheme.colorScheme.secondary)
             Small("Для: " + g.ores.joinToString { it.name } + " — типичный камень до ${(g.resist * 100).roundToInt()}% сопротивления, нестабильность ${g.instab}")
             Small("Гаджет: " + Mining.gadgetAdvice(g))
         }
@@ -112,7 +117,7 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
     val (label, setups) = options[sel.coerceIn(0, options.lastIndex)]
     val gadgets = listOf<Gadget?>(null) + listOf("boremax", "sabir", "optimax").map { Catalog.gadget(it) }
     val minR = (state.ores.filter { it.method == MineMethod.SHIP }.minOfOrNull { it.rockResist } ?: 0.0)
-    val rows = (-4..9).map { it / 10.0 }.filter { it >= minOf(0.0, (minR * 10).toInt() / 10.0) }
+    val rows = (0..9).map { it / 10.0 }
     SectionCard("Границы камней: до какой массы колется", trailing = {
         if (options.size > 1) Picker("", options.indices.toList(), sel, { options[it].first }) { sel = it }
     }) {
@@ -127,7 +132,8 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
                 gadgets.forEach { g -> Cell(Mining.fmt1(Mining.maxMassTons(setups, r, g, safety = state.safety))) }
             }
         }
-        Small("Расчёт: m = P·(a − b·R·M), коэффициенты калькулятора GrimHEX; при R ≤ 0 предел не растёт. Это оценка, не данные CIG.")
+        if (minR < 0) Small("Отрицательное сопротивление (мягкие руды) — предел как в строке 0%.", MaterialTheme.colorScheme.secondary)
+        Small("Расчёт: m = P·(a − b·R·M), коэффициенты калькулятора GrimHEX. Это оценка, не данные CIG.")
     }
 }
 
@@ -176,7 +182,7 @@ fun OreVerdict(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>, o: O
 @Composable
 fun PodCard(state: AppState, ship: Ship, onInfo: (Item) -> Unit) {
     SectionCard("Ёмкости для руды") {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Column {
             Tag("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", if (!state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
             ship.craftedPod?.let { cp ->
                 Tag("${cp.name}: ${cp.capacityTotal} SCU (крафт)", if (state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = true; onInfo(Item.P(cp)) }
@@ -211,17 +217,39 @@ fun GemsCard(state: AppState, ship: Ship) {
 
 @Composable
 fun MiniSignatures(ores: List<Ore>) {
-    Row(Modifier.fillMaxWidth()) {
-        Cell("Руда", true, 1.6f)
-        (1..6).forEach { Cell("×$it", true) }
-    }
     ores.filter { it.signature != null }.forEach { o ->
-        Row(Modifier.fillMaxWidth()) {
-            Cell(o.name, false, 1.6f)
-            (1..6).forEach { Cell("${o.signature!! * it}") }
-        }
+        Text(o.name + " — база ${o.signature}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
+        SigGrid(o.signature!!)
+        Spacer(Modifier.height(4.dp))
     }
     ores.filter { it.signature == null }.forEach { Small("${it.name}: ${it.signatureNote}") }
+}
+
+/**
+ * Сигнатуры для 1–10 камней плитками. Число столбцов зависит от ширины экрана и масштаба шрифта,
+ * поэтому числа не наезжают друг на друга и в портретной ориентации.
+ */
+@Composable
+fun SigGrid(base: Int, count: Int = 10) {
+    val fontScale = LocalDensity.current.fontScale
+    BoxWithConstraints(Modifier.fillMaxWidth()) {
+        val cellMin = 58.dp * fontScale
+        val cols = (maxWidth / cellMin).toInt().coerceIn(2, count).let { c -> listOf(10, 5, 4, 3, 2).first { it <= c } }
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            (1..count).chunked(cols).forEach { row ->
+                Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                    row.forEach { n ->
+                        Column(Modifier.weight(1f).background(Color(0xFF15181C), RoundedCornerShape(4.dp)).padding(vertical = 2.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally) {
+                            Text("${n}×", fontSize = 9.sp, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
+                            Text("${base * n}", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
+                        }
+                    }
+                    repeat(cols - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
@@ -229,12 +257,12 @@ fun LocationsCard(state: AppState, ores: List<Ore>) {
     SectionCard("Где добывать") {
         SystemFilter(state)
         ores.forEach { o ->
-            val locs = o.locations.filter { it.system in state.systems }
+            val locs = o.locations.filter { it.system in state.effectiveSystems }
             Text(o.name, fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity))
             if (locs.isEmpty()) Small("  нет в выбранных системах")
             locs.forEach { Small("  ${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: "")) }
         }
-        Small("Доля — процент камней с этой рудой в локации (Mining Material Finder, SCUplift 5.0).")
+        Small("Доля — процент камней с этой рудой в локации (scminer.rocks, патч 5.0). Ни одна система не отмечена — показываются все.")
     }
 }
 

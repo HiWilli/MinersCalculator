@@ -19,6 +19,8 @@ class AppState(private val ctx: Context) {
     var crew by mutableStateOf(prefs.getInt("crew", 1))
     var selectedOres by mutableStateOf(prefs.getString("ores", "iron")!!.split(',').filter { it.isNotBlank() }.toList())
     var systems by mutableStateOf(prefs.getString("systems", "STANTON,PYRO,NYX")!!.split(',').filter { it.isNotBlank() }.map { StarSystem.valueOf(it) }.toSet())
+    /** Пустой фильтр систем означает «все системы». */
+    val effectiveSystems: Set<StarSystem> get() = systems.ifEmpty { StarSystem.entries.toSet() }
     var allowCraft by mutableStateOf(prefs.getBoolean("craft", false))
     var safety by mutableStateOf(prefs.getBoolean("safety", true))
     var tab by mutableStateOf(prefs.getInt("tab", 0))

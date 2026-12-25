@@ -13,10 +13,10 @@ data class LaserSetup(val laserId: String, val moduleIds: List<String>, val qual
 }
 
 /** Профиль руды: что важнее — мощность, контроль окна или скорость извлечения. */
-enum class Profile(val title: String, val role: String) {
-    HARD("Твёрдые / легендарные", "«взломщик» — максимум мощности"),
-    MEDIUM("Средние, капризные", "«точный» — широкое зелёное окно"),
-    SOFT("Мягкие массовые", "«насос» — максимум извлечения"),
+enum class Profile(val title: String, val role: String, val aim: String) {
+    HARD("Твёрдые / легендарные", "взломщик", "максимум мощности на твёрдых камнях"),
+    MEDIUM("Средние, капризные", "точный", "широкое зелёное окно при достаточной мощности"),
+    SOFT("Мягкие массовые", "производительный", "максимальная масса камня, затем скорость извлечения"),
 }
 
 data class Goal(val profile: Profile, val resist: Double, val instab: Int, val ores: List<Ore>)
@@ -132,10 +132,9 @@ object Mining {
                 val cap = 30_000.0
                 1.0 * ln(min(massA, cap)) + 0.5 * ln(min(massP, cap)) + 0.8 * ln(win) - 0.5 * iw * ln(inst) + 0.1 * ln(ext) - penalty
             }
-            Profile.SOFT -> {
-                val cap = 25_000.0
-                0.5 * ln(min(massP, cap)) + 0.05 * ln(massP) + 1.0 * ln(ext) + 0.1 * ln(win) - 0.2 * penalty
-            }
+            // Мягкие руды колются легко, но камни бывают тяжёлыми: сначала предел массы (чтобы брать большинство камней),
+            // потом извлечение. Активные модули учитываются слабо — на массовой руде заряды быстро кончаются.
+            Profile.SOFT -> 1.0 * ln(massP) + 0.2 * ln(massA) + 0.3 * ln(ext) + 0.1 * ln(win) - 0.3 * penalty
         } - 0.01 * ln(1.0 + setupPrice(s, null))
     }
 

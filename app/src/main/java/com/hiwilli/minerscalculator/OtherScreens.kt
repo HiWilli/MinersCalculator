@@ -148,7 +148,7 @@ private fun SigTile(n: Int, value: Int, modifier: Modifier) {
             fontSize = 9.sp, color = Color(0xFF9CA3AF), fontFamily = FontFamily.Monospace)
         Column(Modifier.align(Alignment.Center), horizontalAlignment = Alignment.CenterHorizontally) {
             Text("СИГНАТУРА", fontSize = 9.sp, color = Color(0xFF9CA3AF), fontFamily = FontFamily.Monospace, letterSpacing = 1.sp)
-            Text(String.format("%,d", value), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFamily = FontFamily.Monospace)
+            Text(String.format("%,d", value), fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White, fontFamily = FontFamily.Monospace, maxLines = 1, softWrap = false)
         }
     }
 }
@@ -163,7 +163,18 @@ private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
         }
         Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Color(0xFF9AA5B1), false, null)) }
     }.sortedBy { it.base }
-    val mult = if (wide) 10 else 6
+    if (!wide) {
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            rows.forEach { r ->
+                Text(r.name + " — база ${r.base}", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = r.color,
+                    modifier = Modifier.background(if (r.selected) Accent.copy(alpha = 0.18f) else Color.Transparent).padding(top = 4.dp))
+                SigGrid(r.base)
+            }
+            Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", MaterialTheme.colorScheme.outline)
+        }
+        return
+    }
+    val mult = 10
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
         Row(Modifier.fillMaxWidth()) {
             Cell("Руда", true, 2.4f)
@@ -235,7 +246,7 @@ fun LocationsScreen(state: AppState) {
             }
         }
         items(ores) { o ->
-            val locs = o.locations.filter { it.system in state.systems }
+            val locs = o.locations.filter { it.system in state.effectiveSystems }
             if (locs.isEmpty()) return@items
             SectionCard(o.name) {
                 Small("${o.rarity.title} · ${o.method.title} · ${o.deposit.title}" + (o.priceText?.let { " · $it" } ?: "") +
@@ -243,7 +254,7 @@ fun LocationsScreen(state: AppState) {
                 locs.forEach { Small("${it.system.title}: ${it.place}" + (it.share?.let { s -> " — $s" } ?: ""), MaterialTheme.colorScheme.onSurface) }
             }
         }
-        item { Small("Доли: Mining Material Finder (Alpha 5.0) и SCUplift 5.0.0 LIVE. Для ручных самоцветов — пещеры и поверхности.") }
+        item { Small("Доли: scminer.rocks (патч 5.0), Mining Material Finder. Ни одна система не отмечена — показываются все.") }
         item { Spacer(Modifier.height(24.dp)) }
     }
 }
