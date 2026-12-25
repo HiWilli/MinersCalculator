@@ -7,8 +7,8 @@
     <!-- жила руды -->
     <path android:pathData="M60,56L66,54L72,58L68,62Z" android:fillColor="#F2B640"/>
     <!-- луч лазера -->
-    <path android:pathData="M26,34L60,57" android:strokeColor="#FF5A36" android:strokeWidth="3" android:strokeLineCap="round"/>
-    <path android:pathData="M26,34L60,57" android:strokeColor="#FFD2C2" android:strokeWidth="1" android:strokeLineCap="round"/>
+    <path android:pathData="M26,34L60,57" android:strokeColor="#5AB4F0" android:strokeWidth="3" android:strokeLineCap="round"/>
+    <path android:pathData="M26,34L60,57" android:strokeColor="#E7F5FF" android:strokeWidth="1" android:strokeLineCap="round"/>
     <!-- головка лазера -->
     <path android:pathData="M18,26L30,30L28,38L16,34Z" android:fillColor="#B9C4D0"/>
 </vector>

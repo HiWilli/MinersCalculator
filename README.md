@@ -40,3 +40,8 @@ Android-приложение для добычи в Star Citizen 5.0: подбо
 - **GitHub Actions** (`.github/workflows/build-apk.yml`): каждый push в `main` (или ручной запуск) собирает подписанный release-APK и публикует его как GitHub Release `v1.0.<run>`.
 - Подпись берётся из секретов `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Без них release подписывается debug-ключом.
 - Локально: `./gradlew assembleDebug` или `./gradlew assembleRelease` (для release-ключа задайте переменные `SIGNING_*`).
+
+## Оформление
+Палитра взята с ключевого арта Alpha 5.0 «New Horizons» (Nyx I с орбиты): глубокий космос, голубое свечение атмосферы, сиреневые облака, персиковый закат. Фон панелей `#0A1D29` — как на сайте RSI. Интерфейс в стиле HUD: тонкие рамки с уголками-скобками, заголовки капсом. Шрифт — [Exo 2](https://github.com/googlefonts/Exo-2.0) под лицензией SIL OFL 1.1 (см. `FONT_LICENSE_OFL.txt`). Шрифт сайта RSI (Bai Jamjuree) не используется: в нём нет кириллицы.
+
+Приложение — фанатский инструмент, не связанный с Cloud Imperium Games. Star Citizen® — товарный знак Cloud Imperium Rights LLC.

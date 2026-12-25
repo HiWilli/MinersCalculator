@@ -14,26 +14,28 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val Accent = Color(0xFFFF8A3D)
-val Good = Color(0xFF6BCB77)
-val Warn = Color(0xFFF2B640)
-val Bad = Color(0xFFFF6B6B)
+val Accent = Nyx.Atmos
+val Good = Nyx.Mint
+val Warn = Nyx.Peach
+val Bad = Nyx.Rose
 
 fun rarityColor(r: Rarity) = when (r) {
-    Rarity.COMMON -> Color(0xFFB0B7C3)
-    Rarity.UNCOMMON -> Color(0xFF6BCB77)
-    Rarity.RARE -> Color(0xFF4D96FF)
-    Rarity.EPIC -> Color(0xFFB980F0)
-    Rarity.LEGENDARY -> Color(0xFFFFB347)
-    Rarity.GEM -> Color(0xFF4DD0E1)
+    Rarity.COMMON -> Color(0xFFB7C3D4)
+    Rarity.UNCOMMON -> Color(0xFF7FD9A8)
+    Rarity.RARE -> Color(0xFF6FB6FF)
+    Rarity.EPIC -> Nyx.Lavender
+    Rarity.LEGENDARY -> Color(0xFFF5C27A)
+    Rarity.GEM -> Color(0xFF7FE3E8)
 }
 
 @Composable
 fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: @Composable (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
-    Card(modifier.fillMaxWidth().padding(vertical = 4.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-        Column(Modifier.padding(10.dp)) {
+    Box(modifier.fillMaxWidth().padding(vertical = 5.dp).background(Nyx.Panel.copy(alpha = 0.92f)).hudFrame()) {
+        Column(Modifier.padding(horizontal = 12.dp, vertical = 10.dp)) {
             Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-                Text(title, fontWeight = FontWeight.Bold, color = Accent, modifier = Modifier.weight(1f))
+                Box(Modifier.size(width = 3.dp, height = 14.dp).background(Nyx.Atmos))
+                Spacer(Modifier.width(8.dp))
+                Text(title.uppercase(), fontWeight = FontWeight.SemiBold, color = Nyx.AtmosGlow, fontSize = 13.sp, letterSpacing = 1.4.sp, modifier = Modifier.weight(1f))
                 trailing?.invoke()
             }
             Spacer(Modifier.height(4.dp))
@@ -45,7 +47,7 @@ fun SectionCard(title: String, modifier: Modifier = Modifier, trailing: @Composa
 @Composable
 fun Tag(text: String, color: Color = MaterialTheme.colorScheme.secondaryContainer, onClick: (() -> Unit)? = null) {
     Box(
-        Modifier.padding(end = 4.dp, bottom = 4.dp).background(color, RoundedCornerShape(6.dp))
+        Modifier.padding(end = 4.dp, bottom = 4.dp).background(color, RoundedCornerShape(3.dp))
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(horizontal = 6.dp, vertical = 2.dp)
     ) { Text(text, fontSize = 12.sp, color = Color.White) }

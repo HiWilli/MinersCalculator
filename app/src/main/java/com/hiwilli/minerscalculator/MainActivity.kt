@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -22,9 +23,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme(primary = Accent, secondary = Color(0xFF7FA8D8), surfaceVariant = Color(0xFF1C222C), background = Color(0xFF10141C), surface = Color(0xFF10141C))) {
-                Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) { App() }
-            }
+            NyxTheme { NyxBackground { App() } }
         }
     }
 }
@@ -41,8 +40,12 @@ fun App() {
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {
         TopControls(state)
-        ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 4.dp) {
-            tabs.forEachIndexed { i, t -> Tab(selected = state.tab == i, onClick = { state.tab = i }, text = { Text(t, fontSize = 13.sp) }) }
+        ScrollableTabRow(selectedTabIndex = state.tab, edgePadding = 4.dp, containerColor = Color.Transparent, contentColor = Nyx.Atmos,
+            divider = { HorizontalDivider(color = Nyx.Line) }) {
+            tabs.forEachIndexed { i, t ->
+                Tab(selected = state.tab == i, onClick = { state.tab = i }, selectedContentColor = Nyx.AtmosGlow, unselectedContentColor = Nyx.Muted,
+                    text = { Text(t.uppercase(), fontSize = 12.sp, letterSpacing = 1.2.sp, fontWeight = FontWeight.SemiBold) })
+            }
         }
         Box(Modifier.weight(1f)) {
             when (state.tab) {

@@ -1,6 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Фон в палитре Alpha 5.0: космос и свечение атмосферы Nyx I -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:pathData="M0,0h108v108h-108z" android:fillColor="#10141C"/>
-    <path android:pathData="M18,20a1.2,1.2 0,1 0,2.4,0a1.2,1.2 0,1 0,-2.4,0M84,30a1,1 0,1 0,2,0a1,1 0,1 0,-2,0M30,86a1,1 0,1 0,2,0a1,1 0,1 0,-2,0M90,80a1.3,1.3 0,1 0,2.6,0a1.3,1.3 0,1 0,-2.6,0" android:fillColor="#7FA8D8"/>
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="0" android:startY="0" android:endX="0" android:endY="108"
+                android:startColor="#FF060A12" android:centerColor="#FF0A1424" android:endColor="#FF0A1D29"/>
+        </aapt:attr>
+    </path>
+    <!-- дуга атмосферы -->
+    <path android:pathData="M-10,96 Q54,52 118,70" android:strokeColor="#555AB4F0" android:strokeWidth="9" android:fillColor="#00000000"/>
+    <path android:pathData="M-10,96 Q54,52 118,70" android:strokeColor="#FF9FD6FF" android:strokeWidth="1.4" android:fillColor="#00000000"/>
+    <path android:pathData="M-10,96 Q54,52 118,70 L118,108 L-10,108 Z" android:fillColor="#FF2A3E66"/>
+    <path android:pathData="M18,20a1,1 0,1 0,2,0a1,1 0,1 0,-2,0M84,26a1,1 0,1 0,2,0a1,1 0,1 0,-2,0M66,12a0.8,0.8 0,1 0,1.6,0a0.8,0.8 0,1 0,-1.6,0M30,40a0.8,0.8 0,1 0,1.6,0a0.8,0.8 0,1 0,-1.6,0" android:fillColor="#FFAFA3D6"/>
 </vector>

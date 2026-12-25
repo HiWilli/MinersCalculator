@@ -239,7 +239,7 @@ fun SigGrid(base: Int, count: Int = 10) {
             (1..count).chunked(cols).forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                     row.forEach { n ->
-                        Column(Modifier.weight(1f).background(Color(0xFF15181C), RoundedCornerShape(4.dp)).padding(vertical = 2.dp),
+                        Column(Modifier.weight(1f).background(Nyx.Panel2, RoundedCornerShape(2.dp)).padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
                             Text("${n}×", fontSize = 9.sp, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
                             Text("${base * n}", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
