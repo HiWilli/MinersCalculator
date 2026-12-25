@@ -81,7 +81,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
     }
     SectionCard(title, trailing = {
         if (manual) Tag("вручную", Warn.copy(alpha = 0.6f))
-        if (ship.turrets > 1) Tag(if (p.active) "активна" else "резерв", (if (p.active) Good else Nyx.Muted).copy(alpha = 0.45f))
+        if (ship.turrets > 1 && state.crew > 1) Tag(if (p.active) "активна" else "резерв", (if (p.active) Good else Nyx.Muted).copy(alpha = 0.45f))
         TextButton(onClick = onEdit) { Text("Изменить", fontSize = 13.sp) }
     }) {
         FlowRow(verticalArrangement = Arrangement.Center) {
@@ -91,7 +91,8 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
             p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
         }
         p.goal?.let { g ->
-            Small("Задача: ${state.priority.aim}", MaterialTheme.colorScheme.secondary)
+            p.note?.let { Small(it, Nyx.Peach) }
+            Small("Задача: ${p.variant.aim}", MaterialTheme.colorScheme.secondary)
             Small("Для: " + g.ores.joinToString { it.name } + " — типичный камень до ${(g.resist * 100).roundToInt()}% сопротивления, нестабильность ${g.instab}")
             Small("Гаджет: " + Mining.gadgetAdvice(g))
         }

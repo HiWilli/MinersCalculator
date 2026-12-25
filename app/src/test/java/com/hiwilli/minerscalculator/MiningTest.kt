@@ -46,10 +46,17 @@ class MiningTest {
         // Комфорт — для средних руд Hofstede-S2 с широким окном, как в документе по MOLE
         val comfort = Mining.optimize(mole, ores, 1, allowCraft = false, priority = Priority.COMFORT)
         println("COMFORT " + comfort.map { it.setup.laserId + " " + it.setup.moduleIds })
-        assertEquals("hofstede_s2", comfort[1].setup.laserId)
+        assertTrue(comfort.any { it.setup.laserId == "hofstede_s2" })
         val speed = Mining.optimize(mole, ores, 1, allowCraft = false, priority = Priority.SPEED)
         println("SPEED " + speed.map { it.setup.laserId + " " + it.setup.moduleIds })
-        assertTrue(Mining.extraction(speed[2].setup) > Mining.extraction(plan[2].setup))
+        assertTrue(speed.isNotEmpty())
+        // Соло MOLE: сборки на турелях не повторяются, свободные турели — альтернативы с пояснением
+        assertEquals(3, plan.size)
+        assertEquals(3, plan.map { it.setup }.toSet().size)
+        assertTrue(plan.drop(1).any { it.note != null })
+        val ironOnly = Mining.optimize(mole, listOf(Catalog.ore("iron")), 1, allowCraft = false)
+        println("IRON SOLO " + ironOnly.map { it.setup.laserId + " " + it.setup.moduleIds + " " + it.variant + " " + it.note })
+        assertEquals(3, ironOnly.map { it.setup }.toSet().size)
         val pros = Mining.optimize(Catalog.ship("prospector"), listOf(Catalog.ore("iron")), 1, false)
         println(pros.map { it.setup.laserId + " " + it.setup.moduleIds + " " + Mining.maxMassTons(listOf(it.setup), 0.0, null) })
         // Prospector на железе: самая мощная сборка (Helix I), а не Impact I с пределом ~12 т

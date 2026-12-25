@@ -179,7 +179,22 @@ object Mining {
         Profile.SOFT -> null
     }
 
-    data class TurretPlan(val index: Int, val goal: Goal?, val setup: LaserSetup, val gadget: Gadget?, val active: Boolean)
+    /**
+     * Турель плана. variant — под какую задачу собрана; note — пояснение для альтернативной сборки на свободной турели.
+     */
+    data class TurretPlan(
+        val index: Int, val goal: Goal?, val setup: LaserSetup, val gadget: Gadget?, val active: Boolean,
+        val variant: Priority = Priority.MASS, val note: String? = null,
+    )
+
+    fun altNote(p: Priority): String = when (p) {
+        Priority.SPEED -> "Свободная турель: производительная сборка — максимальная скорость извлечения и заряда"
+        Priority.COMFORT -> "Свободная турель: комфортная сборка — широкое окно, низкая нестабильность"
+        Priority.MASS -> "Свободная турель: силовая сборка — максимум массы камня"
+    }
+
+    private fun Goal.mergeWith(o: Goal) = Goal(if (profile.ordinal <= o.profile.ordinal) profile else o.profile,
+        max(resist, o.resist), max(instab, o.instab), ores + o.ores)
 
     /** Оптимальная конфигурация корабля под выбранные руды и экипаж. */
     fun optimize(ship: Ship, ores: List<Ore>, crew: Int, allowCraft: Boolean, priority: Priority = Priority.MASS): List<TurretPlan> {
@@ -190,22 +205,43 @@ object Mining {
         if (ship.turrets == 1) {
             val g = mergedGoal(ores)!!
             val s = bestSetup(ship.laserSize, g, allowCraft, priority = priority)
-            return listOf(TurretPlan(0, g, s, recommendedGadget(g), true))
+            return listOf(TurretPlan(0, g, s, recommendedGadget(g), true, priority))
         }
-        // Несколько турелей: в соло каждая турель под свою группу руд; в экипаже k активных турелей — под самую твёрдую группу.
-        val assign = ArrayList<Goal>()
+        val plans = ArrayList<TurretPlan>()
         if (crew <= 1) {
-            for (i in 0 until ship.turrets) assign += goals.getOrElse(i) { goals.first() }
+            // Соло: основная сборка под каждую группу руд; одинаковые сборки объединяются в одну турель.
+            val mains = LinkedHashMap<LaserSetup, Goal>()
+            for (g in goals) {
+                val s = bestSetup(ship.laserSize, g, allowCraft, priority = priority)
+                mains[s] = mains[s]?.mergeWith(g) ?: g
+            }
+            mains.entries.take(ship.turrets).forEach { (s, g) -> plans += TurretPlan(plans.size, g, s, recommendedGadget(g), plans.isEmpty(), priority) }
         } else {
-            repeat(k) { assign += goals.first() }
-            var gi = 1
-            while (assign.size < ship.turrets) { assign += goals.getOrElse(gi) { goals.first() }; gi++ }
+            // Экипаж: k активных турелей бьют один камень — одинаковая сборка под самую твёрдую группу.
+            val g = goals.first()
+            val s = bestSetup(ship.laserSize, g, allowCraft, priority = priority)
+            repeat(k) { plans += TurretPlan(plans.size, g, s, recommendedGadget(g), true, priority) }
         }
-        val cache = HashMap<Profile, LaserSetup>()
-        return assign.mapIndexed { i, g ->
-            val s = cache.getOrPut(g.profile) { bestSetup(ship.laserSize, g, allowCraft, priority = priority) }
-            TurretPlan(i, g, s, recommendedGadget(g), i < k)
+        // Свободные турели — без повторов: сначала другие группы руд, затем альтернативные задачи (скорость, комфорт).
+        val all = mergedGoal(ores)!!
+        val used = plans.map { it.setup }.toMutableSet()
+        if (crew > 1) for (g in goals.drop(1)) {
+            if (plans.size >= ship.turrets) break
+            val s = bestSetup(ship.laserSize, g, allowCraft, priority = priority)
+            if (used.add(s)) plans += TurretPlan(plans.size, g, s, recommendedGadget(g), plans.size < k, priority)
         }
+        val alternatives = Priority.entries.filter { it != priority }.sortedBy { if (it == Priority.SPEED) 0 else if (it == Priority.COMFORT) 1 else 2 }
+        for (alt in alternatives) {
+            if (plans.size >= ship.turrets) break
+            val s = bestSetup(ship.laserSize, all, allowCraft, priority = alt)
+            if (used.add(s)) plans += TurretPlan(plans.size, all, s, recommendedGadget(all), plans.size < k, alt, altNote(alt))
+        }
+        // Если альтернативы совпали с уже стоящими сборками — повторяем основную (такое бывает при одной группе руд).
+        while (plans.size < ship.turrets) {
+            val base = plans.first()
+            plans += base.copy(index = plans.size, active = plans.size < k, note = "Повтор основной сборки: альтернативы совпали с уже стоящими")
+        }
+        return plans
     }
 
     // ---------------- Обратный режим ----------------
