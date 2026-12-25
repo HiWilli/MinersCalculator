@@ -6,6 +6,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,16 +54,13 @@ fun SignatureTableScreen(state: AppState) {
         val wide = maxWidth > 600.dp
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                OutlinedTextField(input, { input = it }, Modifier.weight(1f), singleLine = true,
-                    placeholder = { Text("Число со скана, например 17080", fontSize = 13.sp) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), textStyle = LocalTextStyle.current.copy(fontSize = 16.sp),
-                    trailingIcon = { if (input.isNotEmpty()) Text("✕", Modifier.clickable { input = "" }.padding(8.dp)) })
+                ScanField(input, Modifier.weight(1f)) { input = it }
                 Spacer(Modifier.width(6.dp))
                 Toggle("Все руды", all) { showAll = !showAll }
             }
             if (value != null) {
                 Column(Modifier.fillMaxWidth().background(CardBg.copy(alpha = 0.92f)).hudFrame(Nyx.Lavender).padding(10.dp)) {
-                    Text("РЕЗУЛЬТАТ СКАНА: $value", fontSize = 11.sp, letterSpacing = 1.4.sp, color = Nyx.Lavender, fontWeight = FontWeight.SemiBold)
+                    Text("СКАН $value", fontSize = 11.sp, letterSpacing = 1.4.sp, color = Nyx.Lavender, fontWeight = FontWeight.SemiBold)
                     SignatureMatches(state, value)
                 }
                 Spacer(Modifier.height(6.dp))
@@ -80,6 +80,21 @@ fun SignatureTableScreen(state: AppState) {
                 Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
             }
         }
+    }
+}
+
+/** Компактное поле ввода сигнатуры: тонкая HUD-рамка, только цифры, крестик для очистки. */
+@Composable
+private fun ScanField(value: String, modifier: Modifier = Modifier, onChange: (String) -> Unit) {
+    Row(modifier.height(40.dp).background(Nyx.Panel.copy(alpha = 0.92f)).hudFrame(corner = 8f).padding(start = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (value.isEmpty()) Text("Сигнатура", fontSize = 15.sp, color = Nyx.Muted)
+            BasicTextField(value, { v -> onChange(v.filter { it.isDigit() }.take(7)) }, singleLine = true,
+                textStyle = TextStyle(fontSize = 17.sp, color = Nyx.Text, fontFamily = Exo2, fontWeight = FontWeight.SemiBold, letterSpacing = 1.sp),
+                cursorBrush = SolidColor(Nyx.Atmos), keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), modifier = Modifier.fillMaxWidth())
+        }
+        if (value.isNotEmpty()) Text("✕", Modifier.clickable { onChange("") }.padding(horizontal = 12.dp, vertical = 8.dp), color = Nyx.Muted)
     }
 }
 
