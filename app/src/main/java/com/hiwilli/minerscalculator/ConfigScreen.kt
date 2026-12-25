@@ -126,13 +126,14 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
     val gadgets = listOf<Gadget?>(null) + listOf("boremax", "sabir", "optimax").map { Catalog.gadget(it) }
     val minR = (state.ores.filter { it.method == MineMethod.SHIP }.minOfOrNull { it.rockResist } ?: 0.0)
     val rows = (0..9).map { it / 10.0 }
+    var info by remember { mutableStateOf<Item?>(null) }
     SectionCard("Границы камней: до какой массы колется", trailing = {
         if (options.size > 1) Picker("", options.indices.toList(), sel, { options[it].first }) { sel = it }
     }) {
         Small("$label; масса в тоннах" + if (state.safety) ", с запасом 10%" else "")
         Row(Modifier.fillMaxWidth()) {
             Cell("Сопрот.", true, 1.2f)
-            gadgets.forEach { Cell(it?.name ?: "без гаджета", true) }
+            gadgets.forEach { g -> Cell(g?.name ?: "без гаджета", true, onClick = g?.let { { info = Item.G(it) } }) }
         }
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth()) {
@@ -141,14 +142,16 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
             }
         }
         if (minR < 0) Small("Отрицательное сопротивление (мягкие руды) — предел как в строке 0%.", MaterialTheme.colorScheme.secondary)
-        Small("Расчёт: m = P·(a − b·R·M), коэффициенты калькулятора GrimHEX. Это оценка, не данные CIG.")
+        Small("Расчёт: m = P·(a − b·R·M), коэффициенты калькулятора GrimHEX. Это оценка, не данные CIG. Нажмите на гаджет в шапке — где купить.")
     }
+    info?.let { ItemInfoDialog(it) { info = null } }
 }
 
 @Composable
-fun RowScope.Cell(text: String, header: Boolean = false, weight: Float = 1f) {
-    Text(text, Modifier.weight(weight).padding(vertical = 1.dp), fontSize = 12.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-        color = if (header) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+fun RowScope.Cell(text: String, header: Boolean = false, weight: Float = 1f, onClick: (() -> Unit)? = null) {
+    Text(text, Modifier.weight(weight).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 1.dp), fontSize = 12.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
+        color = if (onClick != null) Nyx.Mint else if (header) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface, maxLines = 1,
+        textDecoration = if (onClick != null) androidx.compose.ui.text.style.TextDecoration.Underline else null)
 }
 
 /** Что может текущая конфигурация по каждой выбранной руде. */

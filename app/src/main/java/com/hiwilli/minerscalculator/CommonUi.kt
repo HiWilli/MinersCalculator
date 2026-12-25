@@ -1,5 +1,11 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.ui.text.LinkAnnotation
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextLinkStyles
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.withLink
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -54,7 +60,35 @@ fun Tag(text: String, color: Color = MaterialTheme.colorScheme.secondaryContaine
 }
 
 @Composable
-fun Small(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) = Text(text, fontSize = 12.sp, color = color, lineHeight = 15.sp)
+fun Small(text: String, color: Color = MaterialTheme.colorScheme.onSurfaceVariant) {
+    // Названия гаджетов, модулей и лазеров в тексте нажимаются — открывается карточка «где купить / крафт», как в справочнике.
+    var info by remember { mutableStateOf<Item?>(null) }
+    val ann = remember(text) {
+        buildAnnotatedString {
+            var last = 0
+            for (m in itemRegex.findAll(text)) {
+                val item = itemByName.getValue(m.value)
+                append(text.substring(last, m.range.first))
+                withLink(LinkAnnotation.Clickable(m.value, TextLinkStyles(SpanStyle(color = item.gear()?.tint() ?: Nyx.Atmos, textDecoration = TextDecoration.Underline))) { info = item }) {
+                    append(m.value)
+                }
+                last = m.range.last + 1
+            }
+            append(text.substring(last))
+        }
+    }
+    Text(ann, fontSize = 12.sp, color = color, lineHeight = 15.sp)
+    info?.let { ItemInfoDialog(it) { info = null } }
+}
+
+private val itemByName: Map<String, Item> by lazy {
+    (Catalog.gadgets.map { it.name to Item.G(it) } + Catalog.modules.map { it.name to Item.M(it) } +
+        (Catalog.lasersOfSize(1) + Catalog.lasersOfSize(2)).map { it.name to Item.L(it) }).toMap()
+}
+// Самые длинные названия первыми (Helix II раньше Helix I); границы — не буква и не цифра.
+private val itemRegex: Regex by lazy {
+    Regex("(?<![\\p{L}\\d])(" + itemByName.keys.sortedByDescending { it.length }.joinToString("|") { Regex.escape(it) } + ")(?![\\p{L}\\d])")
+}
 
 /** Простой выпадающий список. */
 @Composable
