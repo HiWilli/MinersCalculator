@@ -133,12 +133,12 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
         Small("$label; масса в тоннах" + if (state.safety) ", с запасом 10%" else "")
         Row(Modifier.fillMaxWidth()) {
             Cell("Сопрот.", true, 1.2f)
-            gadgets.forEach { g -> Cell(g?.name ?: "без гаджета", true, onClick = g?.let { { info = Item.G(it) } }) }
+            gadgets.forEach { g -> Cell(g?.name ?: "без гаджета", true, align = TextAlign.Center, onClick = g?.let { { info = Item.G(it) } }) }
         }
         rows.forEach { r ->
             Row(Modifier.fillMaxWidth()) {
                 Cell("${(r * 100).roundToInt()}%", true, 1.2f)
-                gadgets.forEach { g -> Cell(Mining.fmt1(Mining.maxMassTons(setups, r, g, safety = state.safety))) }
+                gadgets.forEach { g -> Cell(Mining.fmt1(Mining.maxMassTons(setups, r, g, safety = state.safety)), align = TextAlign.Center) }
             }
         }
         if (minR < 0) Small("Отрицательное сопротивление (мягкие руды) — предел как в строке 0%.", MaterialTheme.colorScheme.secondary)
@@ -148,9 +148,9 @@ fun LimitsCard(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>) {
 }
 
 @Composable
-fun RowScope.Cell(text: String, header: Boolean = false, weight: Float = 1f, onClick: (() -> Unit)? = null) {
+fun RowScope.Cell(text: String, header: Boolean = false, weight: Float = 1f, align: TextAlign = TextAlign.Start, onClick: (() -> Unit)? = null) {
     Text(text, Modifier.weight(weight).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 1.dp), fontSize = 12.sp, fontWeight = if (header) FontWeight.Bold else FontWeight.Normal,
-        color = if (onClick != null) Nyx.Mint else if (header) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface, maxLines = 1,
+        color = if (onClick != null) Nyx.Mint else if (header) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onSurface, maxLines = 1, textAlign = align, style = numStyle,
         textDecoration = if (onClick != null) androidx.compose.ui.text.style.TextDecoration.Underline else null)
 }
 
