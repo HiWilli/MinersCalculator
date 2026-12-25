@@ -79,13 +79,13 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
     }
     SectionCard(title, trailing = {
         if (manual) Tag("вручную", Warn.copy(alpha = 0.6f))
-        if (ship.turrets > 1) Tag(if (p.active) "активна" else "резерв", (if (p.active) Good else MaterialTheme.colorScheme.outline).copy(alpha = 0.5f))
+        if (ship.turrets > 1) Tag(if (p.active) "активна" else "резерв", (if (p.active) Good else Nyx.Muted).copy(alpha = 0.45f))
         TextButton(onClick = onEdit) { Text("Изменить", fontSize = 13.sp) }
     }) {
         FlowRow(verticalArrangement = Arrangement.Center) {
             Tag("${s.laser.name}" + (s.quality?.let { " (крафт q$it)" } ?: ""), Accent.copy(alpha = 0.55f)) { onInfo(Item.L(s.laser)) }
             s.modules.forEach { m -> Tag(m.name + if (m.active) " ⚡" else "", MaterialTheme.colorScheme.secondary.copy(alpha = 0.45f)) { onInfo(Item.M(m)) } }
-            repeat(s.laser.slots - s.modules.size) { Tag("пустой слот", MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) }
+            repeat(s.laser.slots - s.modules.size) { Tag("пустой слот", Nyx.Muted.copy(alpha = 0.35f)) }
             p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
         }
         p.goal?.let { g ->
@@ -183,9 +183,9 @@ fun OreVerdict(state: AppState, ship: Ship, plans: List<Mining.TurretPlan>, o: O
 fun PodCard(state: AppState, ship: Ship, onInfo: (Item) -> Unit) {
     SectionCard("Ёмкости для руды") {
         Column {
-            Tag("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", if (!state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
+            Tag("${ship.stockPod.name}: ${ship.stockPod.capacityTotal} SCU", if (!state.podCrafted) Good.copy(alpha = 0.5f) else Nyx.Muted.copy(alpha = 0.35f)) { state.podCrafted = false; onInfo(Item.P(ship.stockPod)) }
             ship.craftedPod?.let { cp ->
-                Tag("${cp.name}: ${cp.capacityTotal} SCU (крафт)", if (state.podCrafted) Good.copy(alpha = 0.5f) else MaterialTheme.colorScheme.outline.copy(alpha = 0.4f)) { state.podCrafted = true; onInfo(Item.P(cp)) }
+                Tag("${cp.name}: ${cp.capacityTotal} SCU (крафт)", if (state.podCrafted) Good.copy(alpha = 0.5f) else Nyx.Muted.copy(alpha = 0.35f)) { state.podCrafted = true; onInfo(Item.P(cp)) }
             }
         }
         ship.craftedPod?.let { Small("Крафтовые поды: ${it.podsText}. Нажмите, чтобы увидеть рецепт и чертёж.") }
@@ -210,7 +210,7 @@ fun GemsCard(state: AppState, ship: Ship) {
                 (o.signature?.let { " · сигнатура $it × камни" } ?: "") + (o.priceText?.let { " · $it" } ?: ""),
                 if (can) MaterialTheme.colorScheme.onSurface else Warn)
         }
-        Small("Пределы массы для S0 не считаются: открытых данных и формулы для наземных лазеров нет.", MaterialTheme.colorScheme.outline)
+        Small("Пределы массы для S0 не считаются: открытых данных и формулы для наземных лазеров нет.", Nyx.Muted)
     }
     info?.let { ItemInfoDialog(it) { info = null } }
 }
@@ -241,7 +241,7 @@ fun SigGrid(base: Int, count: Int = 10) {
                     row.forEach { n ->
                         Column(Modifier.weight(1f).background(Nyx.Panel2, RoundedCornerShape(2.dp)).padding(vertical = 2.dp),
                             horizontalAlignment = Alignment.CenterHorizontally) {
-                            Text("${n}×", fontSize = 9.sp, color = MaterialTheme.colorScheme.outline, maxLines = 1, softWrap = false)
+                            Text("${n}×", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, maxLines = 1, softWrap = false)
                             Text("${base * n}", fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 1, softWrap = false)
                         }
                     }

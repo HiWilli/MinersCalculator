@@ -71,7 +71,9 @@ fun TopControls(state: AppState) {
         SingleChoiceSegmentedButtonRow(Modifier.width(168.dp).height(36.dp)) {
             (1..4).forEach { n ->
                 SegmentedButton(selected = state.crew == n, onClick = { state.crew = n },
-                    shape = SegmentedButtonDefaults.itemShape(n - 1, 4), icon = {}) { Text("$n", fontSize = 13.sp) }
+                    shape = SegmentedButtonDefaults.itemShape(n - 1, 4), icon = {},
+                    colors = SegmentedButtonDefaults.colors(activeContainerColor = Nyx.Atmos.copy(alpha = 0.45f), activeContentColor = Color.White,
+                        inactiveContainerColor = Nyx.Panel2, inactiveContentColor = Nyx.Text, activeBorderColor = Nyx.Atmos, inactiveBorderColor = Nyx.Line)) { Text("$n", fontSize = 13.sp) }
             }
         }
         Spacer(Modifier.weight(1f))

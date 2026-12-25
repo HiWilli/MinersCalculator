@@ -77,7 +77,7 @@ fun SignatureTableScreen(state: AppState) {
                     }
                     Spacer(Modifier.height(6.dp))
                 }
-                Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", MaterialTheme.colorScheme.outline)
+                Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
             }
         }
     }
@@ -117,7 +117,7 @@ private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
         ores.groupBy { it.signature!! }.toSortedMap().forEach { (base, os) ->
             add(SigRow(os.joinToString("/") { it.name }, base, rarityColor(os.maxBy { it.rarity.rank }.rarity), os.any { it.id in sel }, null))
         }
-        Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Color(0xFF9AA5B1), false, null)) }
+        Catalog.otherSignatures.forEach { (n, b) -> add(SigRow(n, b, Nyx.Text, false, null)) }
     }.sortedBy { it.base }
     if (!wide) {
         Column(Modifier.fillMaxWidth()) {
@@ -126,7 +126,7 @@ private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
                     modifier = Modifier.background(if (r.selected) Accent.copy(alpha = 0.18f) else Color.Transparent).padding(top = 4.dp))
                 SigGrid(r.base)
             }
-            Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", MaterialTheme.colorScheme.outline)
+            Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", Nyx.Muted)
         }
         return
     }
@@ -142,7 +142,7 @@ private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
                 (1..mult).forEach { n -> Text("${r.base * n}", Modifier.weight(1f), fontSize = 10.5.sp, maxLines = 1, lineHeight = 12.sp) }
             }
         }
-        Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", MaterialTheme.colorScheme.outline)
+        Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки для сальважа — Star Citizen Wiki.", Nyx.Muted)
     }
 }
 
@@ -179,7 +179,7 @@ fun SignatureMatches(state: AppState, v: Int) {
                 (if (o.id in state.selectedOres) " · есть в вашем списке" else ""))
             OreVerdict(state, ship, plans, o)
         }
-        if (m.ores.size > 1) Small("Несколько руд с одной базой — уточните составом при сканировании камня.", MaterialTheme.colorScheme.outline)
+        if (m.ores.size > 1) Small("Несколько руд с одной базой — уточните составом при сканировании камня.", Nyx.Muted)
         Spacer(Modifier.height(4.dp))
     }
     if (matches.size > 1) Small("Несколько вариантов: число совпадает с разными рудами при разном числе камней.", Warn)

@@ -42,7 +42,7 @@ object Nyx {
     val Mint = Color(0xFF6FD6B5)       // «можно»
     val Rose = Color(0xFFFF7A8A)       // «нельзя»
     val Text = Color(0xFFE7EEF7)
-    val Muted = Color(0xFF8FA2BD)
+    val Muted = Color(0xFFB9C8DC)  // вторичный текст — светлый, читаемый
 }
 
 @OptIn(androidx.compose.ui.text.ExperimentalTextApi::class)
