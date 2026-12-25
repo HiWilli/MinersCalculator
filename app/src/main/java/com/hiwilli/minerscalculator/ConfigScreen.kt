@@ -242,37 +242,54 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
     val rowH = 26.dp
     val zebra = Nyx.Panel2.copy(alpha = 0.55f)
     BoxWithConstraints(Modifier.fillMaxWidth()) {
+        // Первый столбец закреплён: при прокрутке вбок двигаются только числа.
         if (byOreColumns) {
             val firstW = 34.dp
             val colW = maxOf(64.dp, (maxWidth - firstW) / ores.size)
-            Column(Modifier.horizontalScroll(rememberScrollState())) {
-                Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(firstW))
-                    ores.forEach { o -> Text(o.name, Modifier.width(colW), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
-                        maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End) }
+            Row {
+                Column(Modifier.width(firstW)) {
+                    Spacer(Modifier.height(rowH))
+                    (1..counts).forEach { n ->
+                        Box(Modifier.height(rowH).fillMaxWidth().background(if (n % 2 == 1) zebra else Color.Transparent), contentAlignment = Alignment.CenterStart) {
+                            Text("$n×", Modifier.padding(start = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos)
+                        }
+                    }
                 }
-                (1..counts).forEach { n ->
-                    Row(Modifier.height(rowH).background(if (n % 2 == 1) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
-                        Text("$n×", Modifier.width(firstW).padding(start = 4.dp), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos)
-                        ores.forEach { o -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                Column(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
+                        ores.forEach { o -> Text(o.name, Modifier.width(colW), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.End) }
+                    }
+                    (1..counts).forEach { n ->
+                        Row(Modifier.height(rowH).background(if (n % 2 == 1) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+                            ores.forEach { o -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                                style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                        }
                     }
                 }
             }
         } else {
             val nameW = 112.dp
             val colW = maxOf(52.dp, (maxWidth - nameW) / counts)
-            Column(Modifier.horizontalScroll(rememberScrollState())) {
-                Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
-                    Spacer(Modifier.width(nameW))
-                    (1..counts).forEach { n -> Text("$n×", Modifier.width(colW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, textAlign = TextAlign.End) }
+            Row {
+                Column(Modifier.width(nameW)) {
+                    Spacer(Modifier.height(rowH))
+                    ores.forEachIndexed { i, o ->
+                        Box(Modifier.height(rowH).fillMaxWidth().background(if (i % 2 == 0) zebra else Color.Transparent), contentAlignment = Alignment.CenterStart) {
+                            Text(o.name, Modifier.padding(start = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
+                                maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
                 }
-                ores.forEachIndexed { i, o ->
-                    Row(Modifier.height(rowH).background(if (i % 2 == 0) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
-                        Text(o.name, Modifier.width(nameW).padding(start = 4.dp), fontSize = 13.sp, fontWeight = FontWeight.Bold, color = rarityColor(o.rarity),
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        (1..counts).forEach { n -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
-                            style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                Column(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                    Row(Modifier.height(rowH), verticalAlignment = Alignment.CenterVertically) {
+                        (1..counts).forEach { n -> Text("$n×", Modifier.width(colW), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Nyx.Atmos, textAlign = TextAlign.End) }
+                    }
+                    ores.forEachIndexed { i, o ->
+                        Row(Modifier.height(rowH).background(if (i % 2 == 0) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
+                            (1..counts).forEach { n -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                                style = numStyle, textAlign = TextAlign.End, maxLines = 1) }
+                        }
                     }
                 }
             }
