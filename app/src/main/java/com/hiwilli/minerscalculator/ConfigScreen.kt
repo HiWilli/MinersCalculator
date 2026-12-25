@@ -1,5 +1,6 @@
 package com.hiwilli.minerscalculator
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.Color
@@ -26,7 +27,7 @@ fun ConfigScreen(state: AppState) {
     var info by remember { mutableStateOf<Item?>(null) }
     var pickOres by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<Int?>(null) }
-    val auto = remember(state.shipId, state.selectedOres, state.crew, state.allowCraft) { Mining.optimize(ship, ores, state.crew, state.allowCraft) }
+    val auto = remember(state.shipId, state.selectedOres, state.crew, state.allowCraft, state.priority) { Mining.optimize(ship, ores, state.crew, state.allowCraft, state.priority) }
     val plans = auto.map { p ->
         val ov = state.overrides[state.key(p.index)]
         if (ov == null) p else p.copy(setup = ov.setup, gadget = ov.gadgetId?.let { Catalog.gadget(it) })
@@ -56,6 +57,7 @@ fun ConfigScreen(state: AppState) {
             SectionCard("Сигнатуры выбранных руд") { MiniSignatures(ores) }
         }
         if (ores.isNotEmpty()) item { LocationsCard(state, ores) }
+        if (!ship.gemsOnly) item { PriorityCard(state) }
         item { Spacer(Modifier.height(24.dp)) }
     }
 
@@ -75,7 +77,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
     val manual = state.overrides.containsKey(state.key(p.index))
     val title = buildString {
         append(if (ship.turrets > 1) "Турель ${p.index + 1}" else "Лазер")
-        p.goal?.let { append(" · ${it.profile.role}") }
+        p.goal?.let { append(" · ${it.profile.title}") }
     }
     SectionCard(title, trailing = {
         if (manual) Tag("вручную", Warn.copy(alpha = 0.6f))
@@ -89,7 +91,7 @@ fun TurretCard(state: AppState, ship: Ship, p: Mining.TurretPlan, all: List<Mini
             p.gadget?.let { g -> Tag("гаджет: ${g.name}", Good.copy(alpha = 0.45f)) { onInfo(Item.G(g)) } }
         }
         p.goal?.let { g ->
-            Small("Цель: ${g.profile.aim}", MaterialTheme.colorScheme.secondary)
+            Small("Задача: ${state.priority.aim}", MaterialTheme.colorScheme.secondary)
             Small("Для: " + g.ores.joinToString { it.name } + " — типичный камень до ${(g.resist * 100).roundToInt()}% сопротивления, нестабильность ${g.instab}")
             Small("Гаджет: " + Mining.gadgetAdvice(g))
         }
@@ -370,4 +372,21 @@ fun priceLabel(s: Source, stock: Boolean): String = when {
     s.price != null -> Mining.money(s.price)
     s.craftable -> "только крафт"
     else -> "нет в продаже"
+}
+
+/** Подвал экрана «Подбор»: приоритетная задача подбора. */
+@Composable
+fun PriorityCard(state: AppState) {
+    SectionCard("Приоритет подбора") {
+        Priority.entries.forEach { pr ->
+            Row(Modifier.fillMaxWidth().clickable { state.priority = pr }, verticalAlignment = Alignment.CenterVertically) {
+                RadioButton(selected = state.priority == pr, onClick = { state.priority = pr })
+                Column {
+                    Text(pr.title + if (pr == Priority.MASS) " (по умолчанию)" else "", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Small(pr.aim)
+                }
+            }
+        }
+        Small("Ручные замены в турелях не меняются — нажмите «Изменить» → «Авто», чтобы применить приоритет.", Nyx.Muted)
+    }
 }

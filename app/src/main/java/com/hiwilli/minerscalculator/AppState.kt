@@ -21,6 +21,7 @@ class AppState(private val ctx: Context) {
     var systems by mutableStateOf(prefs.getString("systems", "STANTON,PYRO,NYX")!!.split(',').filter { it.isNotBlank() }.map { StarSystem.valueOf(it) }.toSet())
     /** Пустой фильтр систем означает «все системы». */
     val effectiveSystems: Set<StarSystem> get() = systems.ifEmpty { StarSystem.entries.toSet() }
+    var priority by mutableStateOf(runCatching { Priority.valueOf(prefs.getString("priority", "MASS")!!) }.getOrDefault(Priority.MASS))
     var allowCraft by mutableStateOf(prefs.getBoolean("craft", false))
     var safety by mutableStateOf(prefs.getBoolean("safety", true))
     var tab by mutableStateOf(prefs.getInt("tab", 0))
@@ -70,7 +71,7 @@ class AppState(private val ctx: Context) {
             .putString("ores", selectedOres.joinToString(","))
             .putString("systems", systems.joinToString(",") { it.name })
             .putBoolean("craft", allowCraft).putBoolean("safety", safety).putInt("tab", tab)
-            .putBoolean("pod", podCrafted)
+            .putBoolean("pod", podCrafted).putString("priority", priority.name)
             .putString("revMass", revMass).putString("revResist", revResist).putString("revInstab", revInstab).putString("revOre", revOre)
             .putString("overrides", o.toString())
             .apply()
@@ -80,7 +81,7 @@ class AppState(private val ctx: Context) {
 
     /** Итоговые турели: автоподбор с учётом ручных замен. */
     fun plans(): List<Mining.TurretPlan> {
-        val auto = Mining.optimize(ship, ores, crew, allowCraft)
+        val auto = Mining.optimize(ship, ores, crew, allowCraft, priority)
         return auto.map { p ->
             val ov = overrides[key(p.index)]
             if (ov == null) p else p.copy(setup = ov.setup, gadget = ov.gadgetId?.let { Catalog.gadget(it) })

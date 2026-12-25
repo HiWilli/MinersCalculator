@@ -38,11 +38,18 @@ class MiningTest {
     @Test fun optimizerPicksDocRoles() {
         val mole = Catalog.ship("mole")
         val ores = listOf("quantainium", "laranite", "iron").map { Catalog.ore(it) }
+        // По умолчанию (масса) — самая мощная сборка на всех турелях
         val plan = Mining.optimize(mole, ores, 1, allowCraft = false)
-        println(plan.map { it.setup.laserId + " " + it.setup.moduleIds })
+        println("MASS " + plan.map { it.setup.laserId + " " + it.setup.moduleIds })
         assertEquals("helix_2", plan[0].setup.laserId)
         assertTrue(plan[0].setup.moduleIds.count { it == "rieger_c3" } >= 1)
-        assertEquals("hofstede_s2", plan[1].setup.laserId)
+        // Комфорт — для средних руд Hofstede-S2 с широким окном, как в документе по MOLE
+        val comfort = Mining.optimize(mole, ores, 1, allowCraft = false, priority = Priority.COMFORT)
+        println("COMFORT " + comfort.map { it.setup.laserId + " " + it.setup.moduleIds })
+        assertEquals("hofstede_s2", comfort[1].setup.laserId)
+        val speed = Mining.optimize(mole, ores, 1, allowCraft = false, priority = Priority.SPEED)
+        println("SPEED " + speed.map { it.setup.laserId + " " + it.setup.moduleIds })
+        assertTrue(Mining.extraction(speed[2].setup) > Mining.extraction(plan[2].setup))
         val pros = Mining.optimize(Catalog.ship("prospector"), listOf(Catalog.ore("iron")), 1, false)
         println(pros.map { it.setup.laserId + " " + it.setup.moduleIds + " " + Mining.maxMassTons(listOf(it.setup), 0.0, null) })
         // Prospector на железе: самая мощная сборка (Helix I), а не Impact I с пределом ~12 т
@@ -50,7 +57,9 @@ class MiningTest {
         assertTrue(Mining.maxMassTons(listOf(pros[0].setup), 0.0, null, withActive = false) >= 24.0)
         val prosCraft = Mining.optimize(Catalog.ship("prospector"), listOf(Catalog.ore("iron")), 1, true)
         println(prosCraft.map { it.setup.laserId + " " + it.setup.moduleIds })
-        assertEquals("helix_1", prosCraft[0].setup.laserId)
+        // с крафтом допустим Pitman: та же мощность 3900, при отрицательном сопротивлении его +25% не мешает
+        assertTrue(prosCraft[0].setup.laserId in setOf("helix_1", "pitman"))
+        assertTrue(Mining.maxMassTons(listOf(prosCraft[0].setup), 0.0, null, withActive = false) >= 24.0)
         val prosQ = Mining.optimize(Catalog.ship("prospector"), listOf(Catalog.ore("quantainium")), 1, false)
         println(prosQ.map { it.setup.laserId + " " + it.setup.moduleIds + " " + Mining.maxMassTons(listOf(it.setup), 0.64, null) })
         assertEquals("helix_1", prosQ[0].setup.laserId)

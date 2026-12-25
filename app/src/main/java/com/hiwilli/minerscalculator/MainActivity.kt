@@ -35,7 +35,7 @@ fun App() {
     val ctx = LocalContext.current
     val state = remember { AppState(ctx) }
     // сохраняем при любом изменении
-    LaunchedEffect(state.shipId, state.crew, state.selectedOres, state.systems, state.allowCraft, state.safety, state.tab, state.podCrafted,
+    LaunchedEffect(state.priority, state.shipId, state.crew, state.selectedOres, state.systems, state.allowCraft, state.safety, state.tab, state.podCrafted,
         state.revMass, state.revResist, state.revInstab, state.revOre, state.overrides.toMap()) { state.save() }
 
     Column(Modifier.fillMaxSize().safeDrawingPadding()) {

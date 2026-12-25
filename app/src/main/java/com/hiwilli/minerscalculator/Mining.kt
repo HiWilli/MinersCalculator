@@ -19,6 +19,13 @@ enum class Profile(val title: String, val role: String, val aim: String) {
     SOFT("Мягкие массовые", "производительный", "максимальная масса камня, затем скорость извлечения"),
 }
 
+/** Приоритетная задача подбора (настройка внизу экрана «Подбор»). */
+enum class Priority(val title: String, val aim: String) {
+    MASS("Максимум массивных камней", "самые тяжёлые камни выбранных руд при приемлемой сложности раскола"),
+    SPEED("Максимальная скорость", "быстрое извлечение и заряд; тяжёлые камни — по возможности"),
+    COMFORT("Комфорт раскола", "широкое зелёное окно и низкая нестабильность; масса — по возможности"),
+}
+
 data class Goal(val profile: Profile, val resist: Double, val instab: Int, val ores: List<Ore>)
 
 object Mining {
@@ -118,7 +125,9 @@ object Mining {
 
     private fun activePenalty(s: LaserSetup) = s.modules.filter { it.active }.sumOf { 0.05 + 0.25 * (1 - min(it.duration, 60) / 60.0) }
 
-    fun score(s: LaserSetup, goal: Goal): Double {
+    fun chargeMult(s: LaserSetup): Double = (1 + s.laser.chargeRate) * s.modules.fold(1.0) { a, m -> a * (1 + m.chargeRate) }
+
+    fun score(s: LaserSetup, goal: Goal, priority: Priority = Priority.MASS): Double {
         val massA = max(1.0, maxMassSingle(s, goal.resist, null, true))
         val massP = max(1.0, maxMassSingle(s, goal.resist, null, false))
         val win = windowMult(s, null)
@@ -126,20 +135,22 @@ object Mining {
         val ext = extraction(s)
         val iw = goal.instab / 1000.0
         val penalty = activePenalty(s)
-        return when (goal.profile) {
-            Profile.HARD -> 0.7 * ln(massA) + 0.6 * ln(massP) + 0.25 * ln(win) - 1.0 * iw * ln(inst) + 0.1 * ln(ext) - penalty
-            Profile.MEDIUM -> {
-                val cap = 30_000.0
-                1.0 * ln(min(massA, cap)) + 0.5 * ln(min(massP, cap)) + 0.8 * ln(win) - 0.5 * iw * ln(inst) + 0.1 * ln(ext) - penalty
-            }
-            // Мягкие руды колются легко, но камни бывают тяжёлыми: сначала предел массы (чтобы брать большинство камней),
-            // потом извлечение. Активные модули учитываются слабо — на массовой руде заряды быстро кончаются.
-            Profile.SOFT -> 1.0 * ln(massP) + 0.2 * ln(massA) + 0.3 * ln(ext) + 0.1 * ln(win) - 0.3 * penalty
+        return when (priority) {
+            // По умолчанию: максимальная масса камня. «Приемлемая сложность» — штраф только за слишком узкое окно
+            // (уже ×0,6) и за рост нестабильности на капризных рудах; активные модули — с поправкой на ограниченные заряды.
+            Priority.MASS -> 0.7 * ln(massA) + 0.6 * ln(massP) + 0.4 * ln(min(win, 0.6)) + 0.1 * ln(min(win, 1.5)) -
+                1.0 * iw * ln(inst) + 0.1 * ln(ext) - penalty
+            // Скорость: извлечение и заряд; масса нужна до ~25 т, дальше почти не важна.
+            Priority.SPEED -> 1.0 * ln(ext) + 0.3 * ln(chargeMult(s)) + 0.6 * ln(min(massP, 25_000.0)) + 0.05 * ln(massP) +
+                0.1 * ln(win) - 0.3 * iw * ln(inst) - 0.5 * penalty
+            // Комфорт: широкое окно и стабильность; масса до ~20 т.
+            Priority.COMFORT -> 1.0 * ln(win) - 1.5 * max(iw, 0.2) * ln(inst) + 0.7 * ln(min(massA, 20_000.0)) + 0.4 * ln(min(massP, 20_000.0)) +
+                0.05 * ln(massP) + 0.1 * ln(ext) - penalty
         } - 0.01 * ln(1.0 + setupPrice(s, null))
     }
 
     /** Лучшая сборка лазера заданного размера под цель. */
-    fun bestSetup(size: Int, goal: Goal, allowCraft: Boolean, onlyLaser: String? = null): LaserSetup {
+    fun bestSetup(size: Int, goal: Goal, allowCraft: Boolean, onlyLaser: String? = null, priority: Priority = Priority.MASS): LaserSetup {
         var best: LaserSetup? = null
         var bestScore = Double.NEGATIVE_INFINITY
         val lasers = Catalog.lasersOfSize(size).filter { onlyLaser == null || it.id == onlyLaser }
@@ -148,7 +159,7 @@ object Mining {
         for (l in lasers) {
             for (mods in combosBySlots.getOrPut(l.slots) { moduleCombos(l.slots, allowCraft) }) {
                 val s = LaserSetup(l.id, mods)
-                val sc = score(s, goal)
+                val sc = score(s, goal, priority)
                 if (sc > bestScore) { bestScore = sc; best = s }
             }
         }
@@ -171,14 +182,14 @@ object Mining {
     data class TurretPlan(val index: Int, val goal: Goal?, val setup: LaserSetup, val gadget: Gadget?, val active: Boolean)
 
     /** Оптимальная конфигурация корабля под выбранные руды и экипаж. */
-    fun optimize(ship: Ship, ores: List<Ore>, crew: Int, allowCraft: Boolean): List<TurretPlan> {
+    fun optimize(ship: Ship, ores: List<Ore>, crew: Int, allowCraft: Boolean, priority: Priority = Priority.MASS): List<TurretPlan> {
         if (ship.gemsOnly) return emptyList()
         val goals = goalsFor(ores)
         val k = ship.activeLasers(crew)
         if (goals.isEmpty()) return List(ship.turrets) { TurretPlan(it, null, LaserSetup(ship.defaultLasers[it], emptyList()), null, it < k) }
         if (ship.turrets == 1) {
             val g = mergedGoal(ores)!!
-            val s = bestSetup(ship.laserSize, g, allowCraft)
+            val s = bestSetup(ship.laserSize, g, allowCraft, priority = priority)
             return listOf(TurretPlan(0, g, s, recommendedGadget(g), true))
         }
         // Несколько турелей: в соло каждая турель под свою группу руд; в экипаже k активных турелей — под самую твёрдую группу.
@@ -192,7 +203,7 @@ object Mining {
         }
         val cache = HashMap<Profile, LaserSetup>()
         return assign.mapIndexed { i, g ->
-            val s = cache.getOrPut(g.profile) { bestSetup(ship.laserSize, g, allowCraft) }
+            val s = cache.getOrPut(g.profile) { bestSetup(ship.laserSize, g, allowCraft, priority = priority) }
             TurretPlan(i, g, s, recommendedGadget(g), i < k)
         }
     }
