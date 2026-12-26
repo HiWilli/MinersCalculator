@@ -29,6 +29,7 @@ namespace SCMinersOverlay
         readonly OverlayWindow overlay;
         readonly NotifyIcon tray;
         readonly HotkeyWindow keys;
+        readonly KeyboardHook hook;
         SettingsForm form;
 
         public OverlayApp()
@@ -45,6 +46,10 @@ namespace SCMinersOverlay
             const uint CA = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
             var failed = new[] { (HK_TOGGLE, Keys.F6), (HK_PROFILE, Keys.F7), (HK_MOVE, Keys.F8) }
                 .Where(k => !Native.RegisterHotKey(keys.Handle, k.Item1, CA, (uint)k.Item2)).Select(k => "Ctrl+Alt+" + k.Item2).ToList();
+
+            // Star Citizen, пока он активен, не пропускает клавиши RegisterHotKey (raw input), поэтому основное —
+            // низкоуровневый перехват клавиатуры; RegisterHotKey остаётся запасным путём вне игры.
+            hook = new KeyboardHook(HookKey, keys.Handle);
 
             tray = new NotifyIcon
             {
@@ -102,6 +107,28 @@ namespace SCMinersOverlay
             form?.SyncMoveButton(on);
         }
 
+        /** Ctrl+Alt+клавиша из перехвата: id горячей клавиши или 0, если комбинация не наша. */
+        int HookKey(Keys key)
+        {
+            switch (key)
+            {
+                case Keys.F6: return HK_TOGGLE;
+                case Keys.F7: return HK_PROFILE;
+                case Keys.F8: return HK_MOVE;
+            }
+            if (!overlay.MoveMode) return 0;
+            switch (key)
+            {
+                case Keys.Left: return HK_LEFT;
+                case Keys.Right: return HK_RIGHT;
+                case Keys.Up: return HK_UP;
+                case Keys.Down: return HK_DOWN;
+                case Keys.PageUp: return HK_MORE;
+                case Keys.PageDown: return HK_LESS;
+            }
+            return 0;
+        }
+
         void OnHotkey(int id)
         {
             int step = Math.Max(2, overlay.TargetScreen.Bounds.Height / 216); // ~5 px на 1080p
@@ -134,6 +161,7 @@ namespace SCMinersOverlay
         protected override void ExitThreadCore()
         {
             tray.Visible = false; tray.Dispose();
+            hook.Dispose();
             keys.DestroyHandle();
             overlay.Close();
             settings.Save();
@@ -141,15 +169,70 @@ namespace SCMinersOverlay
         }
     }
 
-    /** Невидимое окно для сообщений WM_HOTKEY. */
+    /** Невидимое окно для горячих клавиш: WM_HOTKEY и WM_APP_HOTKEY от перехвата. */
     sealed class HotkeyWindow : NativeWindow
     {
         readonly Action<int> onKey;
         public HotkeyWindow(Action<int> onKey) { this.onKey = onKey; CreateHandle(new CreateParams()); }
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == Native.WM_HOTKEY) onKey(m.WParam.ToInt32());
+            if (m.Msg == Native.WM_HOTKEY || m.Msg == Native.WM_APP_HOTKEY) onKey(m.WParam.ToInt32());
             base.WndProc(ref m);
+        }
+    }
+
+    /**
+     * Низкоуровневый перехват клавиатуры (WH_KEYBOARD_LL): видит Ctrl+Alt+F6…F8 и в активной игре.
+     * Наши комбинации до игры не доходят. Действие выполняется после возврата из перехватчика,
+     * чтобы Windows не сняла перехват за медленный ответ.
+     */
+    sealed class KeyboardHook : IDisposable
+    {
+        readonly Func<Keys, int> map;
+        readonly IntPtr target;
+        readonly Native.HookProc proc; // ссылка держит делегат от сборщика мусора
+        readonly System.Collections.Generic.HashSet<int> held = new System.Collections.Generic.HashSet<int>();
+        IntPtr handle;
+
+        /** target — окно, которому уходит WM_APP_HOTKEY с id горячей клавиши. */
+        public KeyboardHook(Func<Keys, int> map, IntPtr target)
+        {
+            this.map = map; this.target = target;
+            proc = Proc;
+            handle = Native.SetWindowsHookEx(Native.WH_KEYBOARD_LL, proc, Native.GetModuleHandle(null), 0);
+        }
+
+        static bool Down(int vk) => (Native.GetAsyncKeyState(vk) & 0x8000) != 0;
+
+        IntPtr Proc(int code, IntPtr wParam, IntPtr lParam)
+        {
+            if (code >= 0)
+            {
+                int msg = wParam.ToInt32();
+                int vk = System.Runtime.InteropServices.Marshal.ReadInt32(lParam);
+                bool down = msg == Native.WM_KEYDOWN || msg == Native.WM_SYSKEYDOWN;
+                bool up = msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP;
+                if (up && held.Remove(vk)) return (IntPtr)1;
+                if (down && Down(Native.VK_CONTROL) && Down(Native.VK_MENU) && !Down(Native.VK_SHIFT)
+                    && !Down(Native.VK_LWIN) && !Down(Native.VK_RWIN))
+                {
+                    int id = map((Keys)vk);
+                    if (id != 0)
+                    {
+                        bool repeat = !held.Add(vk);
+                        bool toggle = vk == (int)Keys.F6 || vk == (int)Keys.F7 || vk == (int)Keys.F8;
+                        // переключатели — по одному разу на нажатие, стрелки и PgUp/PgDn — с автоповтором
+                        if (!(repeat && toggle)) Native.PostMessage(target, Native.WM_APP_HOTKEY, (IntPtr)id, IntPtr.Zero);
+                        return (IntPtr)1;
+                    }
+                }
+            }
+            return Native.CallNextHookEx(handle, code, wParam, lParam);
+        }
+
+        public void Dispose()
+        {
+            if (handle != IntPtr.Zero) { Native.UnhookWindowsHookEx(handle); handle = IntPtr.Zero; }
         }
     }
 }
