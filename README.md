@@ -1,6 +1,6 @@
 # SC Miners Calculator
 
-Android-приложение для добычи в Star Citizen 5.0: подбор лазера, модулей и гаджетов под выбранный корабль, руды и экипаж, обратный подбор по скану камня, таблица сигнатур и локации.
+Приложение для Android и iPhone для добычи в Star Citizen 5.0: подбор лазера, модулей и гаджетов под выбранный корабль, руды и экипаж, обратный подбор по скану камня, таблица сигнатур и локации.
 
 ## Сценарии использования
 
@@ -49,6 +49,11 @@ Android-приложение для добычи в Star Citizen 5.0: подбо
 ### Как получить
 APK для Android 8+ — в [Releases](https://github.com/HiWilli/MinersCalculator/releases/latest). Исходный код открыт. Замечания и исправления данных — через Issues.
 
+**iPhone:** веб-версия с тем же функционалом — https://highwillidev.github.io/miners-calculator/ ([код](https://github.com/HighWilliDev/miners-calculator)).
+1. Откройте ссылку в **Safari** (из Telegram или Discord — «Открыть в Safari»).
+2. «Поделиться» (квадрат со стрелкой вверх) → **«На экран "Домой"»** → «Добавить».
+3. Запускайте с иконки SC Miners: приложение открывается на весь экран и работает без интернета, обновления приходят сами.
+
 ## Возможности
 - **Подбор** — выбираете корабль или технику (Prospector, MOLE, Golem, ROC, ROC-DS, ATLS GEO) и одну или несколько руд. Приложение подбирает лазер, модули и гаджет, учитывая экипаж (переключатель 1–4 в начале вкладки «Подбор», есть и в «Камне»).
   - MOLE соло: в 5.0 лазер работает, только пока игрок сидит в турели, поэтому по камню работает один лазер. Каждая турель собирается под свою группу руд («взломщик», «точный», «насос»).
@@ -85,6 +90,7 @@ APK для Android 8+ — в [Releases](https://github.com/HiWilli/MinersCalcula
 
 ## Сборка и установка
 - **Готовый APK** — в [Releases](https://github.com/HiWilli/MinersCalculator/releases/latest): скачайте `.apk` на телефон и установите (Android 8+). Обновления ставятся поверх.
+- **iPhone** — PWA в репозитории [HighWilliDev/miners-calculator](https://github.com/HighWilliDev/miners-calculator), публикуется на GitHub Pages. Справочник и эталонные расчёты для неё выгружает тест `WebExport`: `MINERS_EXPORT_DIR=<путь>/src/data ./gradlew testDebugUnitTest --tests '*WebExport*'`.
 - **GitHub Actions** (`.github/workflows/build-apk.yml`): каждый push в `main` (или ручной запуск) собирает подписанный release-APK и публикует его как GitHub Release `v1.0.<run>`.
 - Подпись берётся из секретов `SIGNING_KEYSTORE_BASE64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `SIGNING_KEY_PASSWORD`. Без них release подписывается debug-ключом.
 - Локально: `./gradlew assembleDebug` или `./gradlew assembleRelease` (для release-ключа задайте переменные `SIGNING_*`).
