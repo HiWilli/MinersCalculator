@@ -20,3 +20,23 @@ class OreSearchTest {
         Catalog.ores.forEach { o -> assert(OreSearch.ruName(o) != null) { o.id } }
     }
 }
+
+class OreCodeTest {
+    @Test fun roundTripAndTypos() {
+        val ids = listOf("iron", "quantainium", "gold")
+        val code = OreCode.encode(ids)
+        assertEquals(11, code.length)
+        assertEquals(ids.toSet(), OreCode.decode(code)!!.toSet())
+        assertEquals(ids.toSet(), OreCode.decode(code.lowercase().replace("-", " "))!!.toSet())
+        // любая ошибка в одном символе ловится контрольным символом
+        val raw = code.replace("-", "")
+        for (i in raw.indices) for (c in "0123456789ABCDEFGHJKMNPQRSTVWXYZ") if (c != raw[i])
+            assertEquals("$i $c", null, OreCode.decode(raw.substring(0, i) + c + raw.substring(i + 1)))
+        assertEquals(emptyList<String>(), OreCode.decode(OreCode.encode(emptyList())))
+    }
+
+    @Test fun everyOreHasCodePosition() {
+        Catalog.ores.forEach { assert(it.id in OreCode.ORDER) { it.id } }
+        assert(OreCode.ORDER.size <= 40)
+    }
+}

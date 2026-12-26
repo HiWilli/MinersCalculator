@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- .NET Framework 4.8 есть в каждой Windows 10/11: exe запускается без установки. Собирается и на Linux (reference assemblies). -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <AssemblyName>SCMinersOverlay</AssemblyName>
+    <RootNamespace>SCMinersOverlay</RootNamespace>
+    <ApplicationIcon>overlay.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Version>1.0.0</Version>
+    <Product>SC Miners Overlay</Product>
+    <Description>Полупрозрачное табло сигнатур руд поверх Star Citizen</Description>
+    <Copyright>Фанатский проект, не связан с Cloud Imperium Games</Copyright>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.Windows.Forms" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Runtime.Serialization" />
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

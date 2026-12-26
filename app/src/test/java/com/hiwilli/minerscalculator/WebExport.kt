@@ -1,6 +1,7 @@
 package com.hiwilli.minerscalculator
 
 import org.junit.Assume.assumeTrue
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.io.File
 
@@ -59,13 +60,45 @@ class WebExport {
         mapOf("laser" to it.setup.laserId, "mods" to it.setup.moduleIds, "gadget" to it.gadget?.id, "limit" to it.limitTons, "price" to it.price)
     }
 
+    private fun cs(x: String) = q(x) // строковые литералы C# экранируются так же, как JSON
+
+    /** Данные для оверлея Windows (C#): руды с сигнатурами, варианты написания, сальваж и порядок кода. */
+    private fun overlayData(): String = buildString {
+        appendLine("// Сгенерировано тестом WebExport из Android-версии. Не править вручную.")
+        appendLine("namespace SCMinersOverlay")
+        appendLine("{")
+        appendLine("    static partial class OreData")
+        appendLine("    {")
+        appendLine("        public static readonly Ore[] Ores =")
+        appendLine("        {")
+        for (o in Catalog.ores) {
+            val names = OreSearch.aliasesOf(o.id).joinToString(", ") { cs(it) }
+            appendLine("            new Ore(${cs(o.id)}, ${cs(o.name)}, ${o.signature ?: 0}, ${cs(o.rarity.name)}, ${cs(o.signatureNote ?: "")}, new[] { $names }),")
+        }
+        appendLine("        };")
+        appendLine("        public static readonly Salvage[] Other =")
+        appendLine("        {")
+        for ((n, b) in Catalog.otherSignatures) appendLine("            new Salvage(${cs(n)}, $b),")
+        appendLine("        };")
+        appendLine("        public static readonly string[] CodeOrder = { ${OreCode.ORDER.joinToString(", ") { cs(it) }} };")
+        appendLine("    }")
+        appendLine("}")
+    }
+
+    /** Справочник оверлея Windows не должен отставать от Android: после правки данных — перегенерировать (MINERS_OVERLAY_DIR). */
+    @Test fun overlayDataUpToDate() {
+        val f = File("../windows-overlay/SCMinersOverlay/OreData.g.cs")
+        assumeTrue("нет каталога оверлея", f.exists())
+        assertEquals("OreData.g.cs устарел — запустите WebExport с MINERS_OVERLAY_DIR", overlayData(), f.readText())
+    }
+
     @Test fun export() {
         val dir = System.getenv("MINERS_EXPORT_DIR")
         assumeTrue("MINERS_EXPORT_DIR не задан", dir != null)
         val out = File(dir!!).apply { mkdirs() }
         val catalog = mapOf(
             "lasers" to Catalog.lasers, "gemLasers" to Catalog.gemLasers, "modules" to Catalog.modules, "gadgets" to Catalog.gadgets,
-            "ships" to Catalog.ships, "ores" to Catalog.ores, "otherSignatures" to Catalog.otherSignatures,
+            "ships" to Catalog.ships, "ores" to Catalog.ores, "otherSignatures" to Catalog.otherSignatures, "oreCodeOrder" to OreCode.ORDER,
         )
         File(out, "catalog.json").writeText(v(catalog) + "\n")
 
@@ -85,6 +118,9 @@ class WebExport {
                     "results" to r.map { mapOf("ship" to it.ship.id, "party" to it.party, "best" to opt(it.best), "cheapest" to opt(it.cheapest), "reason" to it.reason) })
             }
         val sigs = listOf(3000, 17080, 6340, 12000, 2400, 9555, 4180, 123).associate { it.toString() to Mining.matchSignature(it).map { m -> mapOf("names" to m.names, "base" to m.base, "count" to m.count) } }
-        File(out, "vectors.json").writeText(v(mapOf("optimize" to opts, "reverse" to revs, "signatures" to sigs)) + "\n")
+        val codes = listOf(emptyList(), listOf("iron"), listOf("iron", "quantainium", "gold"), OreCode.ORDER, listOf("saldynium", "quantainium"))
+            .map { mapOf("ores" to it, "code" to OreCode.encode(it)) }
+        System.getenv("MINERS_OVERLAY_DIR")?.let { File(it, "OreData.g.cs").writeText(overlayData()) }
+        File(out, "vectors.json").writeText(v(mapOf("optimize" to opts, "reverse" to revs, "signatures" to sigs, "codes" to codes)) + "\n")
     }
 }

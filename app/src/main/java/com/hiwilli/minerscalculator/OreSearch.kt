@@ -46,6 +46,9 @@ object OreSearch {
         "saldynium" to listOf("Салдиниум", "Салдайниум", "Сальдиниум"),
     )
 
+    /** Все варианты написания руды (для оверлея на ПК). */
+    fun aliasesOf(id: String): List<String> = aliases[id].orEmpty()
+
     /** Русское название для подписи в списке. */
     fun ruName(o: Ore): String? = aliases[o.id]?.firstOrNull()
 

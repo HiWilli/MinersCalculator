@@ -73,6 +73,7 @@ fun SignatureTableScreen(state: AppState) {
                 SigTable(mine, byOreColumns = !wide)
                 Spacer(Modifier.height(6.dp))
                 mine.filter { it.signatureNote != null }.forEach { o -> Small("${o.name}: ${o.signatureNote}", Nyx.Muted) }
+                OverlayCode(state)
                 Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
             }
         }
@@ -254,4 +255,22 @@ private fun CatalogRow(name: String, sub: String, gear: Gear? = null, onClick: (
             Small(sub)
         }
     }
+}
+
+/** Код набора руд для оверлея на ПК: набирается в настройках оверлея, сигнатуры этих руд появятся поверх игры. */
+@Composable
+fun OverlayCode(state: AppState) {
+    val code = OreCode.encode(state.selectedOres)
+    val clip = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember(code) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().padding(vertical = 6.dp).background(Nyx.Panel.copy(alpha = 0.92f)).hudFrame(Nyx.Lavender, 8f).padding(horizontal = 10.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) {
+            Text("КОД ДЛЯ ОВЕРЛЕЯ НА ПК", fontSize = 11.sp, letterSpacing = 1.4.sp, color = Nyx.Lavender, fontWeight = FontWeight.SemiBold)
+            Text(code, fontSize = 20.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, color = Nyx.Text)
+        }
+        Text(if (copied) "Скопировано" else "Копировать", Modifier.clickable { clip.setText(androidx.compose.ui.text.AnnotatedString(code)); copied = true }
+            .padding(horizontal = 8.dp, vertical = 6.dp), color = Nyx.Atmos, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+    Small("Введите код в настройках SC Miners Overlay на ПК — сигнатуры этих руд появятся поверх игры.", Nyx.Muted)
 }

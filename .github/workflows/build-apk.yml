@@ -49,10 +49,21 @@ jobs:
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/MinersCalculator-1.0.${VERSION_CODE}.apk"
 
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      # Оверлей для Windows: .NET Framework 4.8 собирается на Linux через reference assemblies
+      - name: Build Windows overlay
+        run: |
+          dotnet build windows-overlay/SCMinersOverlay -c Release -p:Version=1.0.${VERSION_CODE}
+          cd windows-overlay/SCMinersOverlay/bin/Release/net48
+          zip -9 "$GITHUB_WORKSPACE/dist/SCMinersOverlay-1.0.${VERSION_CODE}-windows.zip" SCMinersOverlay.exe SCMinersOverlay.exe.config
+
       - uses: actions/upload-artifact@v4
         with:
           name: MinersCalculator-1.0.${{ github.run_number }}
-          path: dist/*.apk
+          path: dist/*
 
       - name: Publish GitHub Release
         env:
@@ -62,12 +73,12 @@ jobs:
           TAG="v1.0.${VERSION_CODE}"
           # GitHub иногда отвечает 500 на создание релиза — повторяем
           for i in 1 2 3 4 5 6; do
-            if gh release create "$TAG" dist/*.apk \
+            if gh release create "$TAG" dist/* \
                  --target "$GITHUB_SHA" --latest \
                  --title "SC Miners Calculator 1.0.${VERSION_CODE}" \
                  --notes-file notes.txt; then exit 0; fi
             if gh release view "$TAG" >/dev/null 2>&1; then
-              gh release upload "$TAG" dist/*.apk --clobber && exit 0
+              gh release upload "$TAG" dist/* --clobber && exit 0
             fi
             echo "Retry $i in 30s"; sleep 30
           done
