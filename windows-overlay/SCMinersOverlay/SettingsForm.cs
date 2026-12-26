@@ -37,7 +37,7 @@ namespace SCMinersOverlay
             SuspendLayout();
             AutoScaleDimensions = new SizeF(96F, 96F);
             AutoScaleMode = AutoScaleMode.Dpi;
-            Text = "SC Miners Overlay — настройки";
+            Text = "SC Miners Overlay " + Program.Version + " — настройки";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Bg; ForeColor = TextC;
             Font = new Font("Segoe UI", 9.5f);

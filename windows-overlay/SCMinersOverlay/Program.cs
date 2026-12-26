@@ -8,6 +8,16 @@ namespace SCMinersOverlay
 {
     static class Program
     {
+        /** Номер сборки: CI передаёт -p:Version=1.0.<номер запуска>, как у релиза; локальная сборка — 1.0.0. */
+        public static string Version
+        {
+            get
+            {
+                var v = typeof(Program).Assembly.GetName().Version;
+                return $"{v.Major}.{v.Minor}.{v.Build}";
+            }
+        }
+
         [STAThread]
         static void Main()
         {
