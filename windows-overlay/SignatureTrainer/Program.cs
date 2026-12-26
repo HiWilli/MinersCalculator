@@ -64,7 +64,13 @@ static class Trainer
                     word = row?[labels.IndexOf(v)];
                     if (word != null && WordPattern(word) != Pattern(text)) word = null;
                 }
-                else word = words.FirstOrDefault(x => x.Pin && WordPattern(x) == Pattern(text));
+                else
+                {
+                    word = words.FirstOrDefault(x => x.Pin && WordPattern(x) == Pattern(text));
+                    // выцветший HUD (яркий фон): булавка узнаётся только по форме, как в запасном проходе Find
+                    word ??= SignatureReader.Scan(Load(f, out int lw, out int lh), lw, lh, onlyPinned: true, loose: true)
+                        .FirstOrDefault(x => WordPattern(x) == Pattern(text));
+                }
                 if (word == null) { Console.WriteLine($"  {name}: не нашёл {text}"); continue; }
                 var digits = word.Glyphs.Where(g => !g.Comma).ToList();
                 var ds = text.Where(char.IsDigit).ToList();

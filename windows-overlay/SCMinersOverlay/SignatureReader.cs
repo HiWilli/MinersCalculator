@@ -46,11 +46,28 @@ namespace SCMinersOverlay
             return g >= 185 && b >= 170 && r >= 130 && Math.Abs(g - b) < 40;
         }
 
+        /** Цифры на выцветшем HUD: фон сам светлый (~185), поэтому порог выше. */
+        static bool IsTextHi(int p)
+        {
+            int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+            return g >= 215 && b >= 200 && r >= 150 && Math.Abs(g - b) < 40;
+        }
+
         /** Бледно-жёлто-зелёный: значок у числа. Оранжевые надписи HUD (R > G) не подходят. */
         static bool IsIcon(int p)
         {
             int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
             return g >= 170 && r >= 140 && g - b >= 35 && r <= g + 10;
+        }
+
+        /**
+         * Запасной вариант для значка: на ярком фоне (солнце за кабиной) HUD выцветает, и жёлто-зелёная
+         * булавка становится почти белой. Тогда значок узнаём только по форме среди светлых точек.
+         */
+        static bool IsBright(int p)
+        {
+            int r = (p >> 16) & 255, g = (p >> 8) & 255;
+            return g >= 185 && r >= 150 && r <= g + 10;
         }
 
         struct Comp { public int X0, Y0, X1, Y1, N; public int W => X1 - X0 + 1; public int H => Y1 - Y0 + 1; }
@@ -94,9 +111,10 @@ namespace SCMinersOverlay
         [ThreadStatic] static bool[] iconMask;
 
         /** Все числа на снимке; Value ≥ 0 — у тех, что надёжно прочитаны и стоят у значка-булавки. */
-        public static List<Word> Scan(int[] px, int w, int h, bool onlyPinned = false)
+        public static List<Word> Scan(int[] px, int w, int h, bool onlyPinned = false, bool loose = false)
         {
-            var comps = Components(px, w, h, IsText).Where(c => c.N >= 2 && c.H <= 60 && c.W <= 90).OrderBy(c => c.X0).ToList();
+            Func<int, bool> isText = loose ? (Func<int, bool>)IsTextHi : IsText;
+            var comps = Components(px, w, h, isText).Where(c => c.N >= 2 && c.H <= 60 && c.W <= 90).OrderBy(c => c.X0).ToList();
             var used = new bool[comps.Count];
             var words = new List<Word>();
             for (int s = 0; s < comps.Count; s++)
@@ -145,16 +163,16 @@ namespace SCMinersOverlay
                 var digits = word.Glyphs.Where(g => !g.Comma).ToList();
                 int lineTop = digits.Min(g => g.Y), lineBottom = digits.Max(g => g.Y + g.H - 1);
                 word.Y = lineTop; word.H = lineBottom - lineTop + 1;
-                CheckIcon(px, w, h, word);
+                CheckIcon(px, w, h, word, loose);
                 if (onlyPinned && !word.Pin) continue;
                 foreach (var g in digits)
                 {
                     g.Y = lineTop; g.H = word.H;
-                    TightenX(px, w, g);
+                    TightenX(px, w, g, isText);
                     // окно постоянной ширины по центру тяжести цифры: так рамка не зависит от того,
                     // попал ли бледный крайний столбец в порог (узкая «1» просто стоит посередине окна)
-                    double cx = Centroid(px, w, g), boxW = 0.72 * g.H;
-                    g.Grid = Sample(px, w, h, cx - boxW / 2, g.Y, boxW, g.H);
+                    double cx = Centroid(px, w, g, loose ? 200 : 120), boxW = 0.72 * g.H;
+                    g.Grid = Sample(px, w, h, cx - boxW / 2, g.Y, boxW, g.H, loose);
                     Classify(g);
                 }
                 word.Value = Parse(word);
@@ -164,28 +182,28 @@ namespace SCMinersOverlay
         }
 
         /** Подрезка пустых краёв после деления слипшихся цифр. */
-        static void TightenX(int[] px, int w, Glyph g)
+        static void TightenX(int[] px, int w, Glyph g, Func<int, bool> isText)
         {
-            bool Col(int x) { for (int y = g.Y; y < g.Y + g.H; y++) if (IsText(px[y * w + x])) return true; return false; }
+            bool Col(int x) { for (int y = g.Y; y < g.Y + g.H; y++) if (isText(px[y * w + x])) return true; return false; }
             while (g.W > 1 && !Col(g.X)) { g.X++; g.W--; }
             while (g.W > 1 && !Col(g.X + g.W - 1)) g.W--;
         }
 
-        static double Centroid(int[] px, int w, Glyph g)
+        static double Centroid(int[] px, int w, Glyph g, int floor)
         {
             double sum = 0, sx = 0;
             for (int y = g.Y; y < g.Y + g.H; y++)
                 for (int x = g.X; x < g.X + g.W; x++)
                 {
                     int p = px[y * w + x];
-                    double v = Math.Max(0, Math.Min((p >> 8) & 255, p & 255) - 120);
+                    double v = Math.Max(0, Math.Min((p >> 8) & 255, p & 255) - floor);
                     sum += v; sx += v * (x + 0.5);
                 }
             return sum > 0 ? sx / sum : g.X + g.W / 2.0;
         }
 
         /** Яркость цифры (по меньшему из G и B, чтобы фон-небо не сливался) в сетке GW×GH, 0…1. */
-        static float[] Sample(int[] px, int w, int h, double X, int Y, double W, int H)
+        static float[] Sample(int[] px, int w, int h, double X, int Y, double W, int H, bool loose = false)
         {
             float V(int x, int y)
             {
@@ -194,8 +212,12 @@ namespace SCMinersOverlay
                 return Math.Min((p >> 8) & 255, p & 255);
             }
             float lo = float.MaxValue, hi = 0;
+            var all = new List<float>();
             for (int y = Y - 1; y <= Y + H; y++)
-                for (int x = (int)Math.Floor(X) - 1; x <= (int)Math.Ceiling(X + W); x++) { float v = V(x, y); if (v < lo) lo = v; if (v > hi) hi = v; }
+                for (int x = (int)Math.Floor(X) - 1; x <= (int)Math.Ceiling(X + W); x++) { float v = V(x, y); all.Add(v); if (v < lo) lo = v; if (v > hi) hi = v; }
+            // выцветший HUD: фон светлый и неровный (тёмная подложка плашки местами) — за ноль берём медиану окна,
+            // цифры занимают меньше половины его площади
+            if (loose) { all.Sort(); lo = Math.Max(lo, all[all.Count / 2]); }
             var grid = new float[GW * GH];
             for (int gy = 0; gy < GH; gy++)
                 for (int gx = 0; gx < GW; gx++)
@@ -259,7 +281,7 @@ namespace SCMinersOverlay
          * Значок слева от числа. Булавка ростом около двух цифр (кольцо и под ним подставка),
          * почти квадратная; значки ИК/ЭМ/сечения у сигнатур корабля ниже — около высоты цифры.
          */
-        static void CheckIcon(int[] px, int w, int h, Word word)
+        static void CheckIcon(int[] px, int w, int h, Word word, bool loose = false)
         {
             int H = word.H;
             int x0 = Math.Max(0, word.X - 4 * H), x1 = word.X - 1;
@@ -268,7 +290,7 @@ namespace SCMinersOverlay
             int n = 0, bx0 = int.MaxValue, by0 = int.MaxValue, bx1 = -1, by1 = -1;
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (IsIcon(px[y * w + x]))
+                    if (loose ? IsBright(px[y * w + x]) : IsIcon(px[y * w + x]))
                     {
                         n++;
                         if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
@@ -296,6 +318,16 @@ namespace SCMinersOverlay
         /** sawPin — на снимке была плашка с булавкой, даже если число прочитать не удалось. */
         public static List<Word> Find(int[] px, int w, int h, out bool sawPin)
         {
+            var found = Find(px, w, h, false, out sawPin);
+            if (found.Count > 0) return found;
+            // ничего не прочитали — возможно, HUD выцвел на ярком фоне: ищем булавку по форме среди светлых точек
+            found = Find(px, w, h, true, out bool sawLoose);
+            sawPin |= sawLoose;
+            return found;
+        }
+
+        static List<Word> Find(int[] px, int w, int h, bool loose, out bool sawPin)
+        {
             sawPin = false;
             // маска значков без делегата на каждый пиксель: это самая частая работа (25 раз в секунду)
             if (iconMask == null || iconMask.Length < w * h) iconMask = new bool[w * h];
@@ -303,7 +335,7 @@ namespace SCMinersOverlay
             for (int i = 0; i < w * h; i++)
             {
                 int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
-                mask[i] = g >= 170 && r >= 140 && g - bl >= 35 && r <= g + 10;
+                mask[i] = loose ? g >= 185 && r >= 150 && r <= g + 10 : g >= 170 && r >= 140 && g - bl >= 35 && r <= g + 10;
             }
             var icons = Components(mask, w, h).Where(c => c.N >= 3).ToList();
             // кольцо булавки и подставка под ним — отдельные пятна: объединяем близкие
@@ -327,7 +359,7 @@ namespace SCMinersOverlay
                 int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
                 var sub = new int[cw * ch];
                 for (int y = 0; y < ch; y++) Array.Copy(px, (y0 + y) * w + x0, sub, y * cw, cw);
-                var pinned = Scan(sub, cw, ch, true);
+                var pinned = Scan(sub, cw, ch, true, loose);
                 if (pinned.Count > 0) sawPin = true;
                 foreach (var word in pinned.Where(x => x.Value >= 0))
                 {
