@@ -63,6 +63,28 @@ namespace SCMinersOverlay
             return rows.OrderBy(r => r.Base).ToList();
         }
 
+        // ---------- Что за руда по сигнатуре (как в Android: Mining.matchSignature) ----------
+
+        public sealed class SigMatch
+        {
+            public string Names; public int Base, Count; public Color Color;
+        }
+
+        /** Сигнатура = база × число камней; допуск — 0,25 %, но не меньше 10. Сначала меньшее число камней. */
+        public static List<SigMatch> MatchSignature(int value, bool russian, int maxCount = 20)
+        {
+            var res = new List<SigMatch>();
+            if (value <= 0) return res;
+            double tol = Math.Max(10, value * 0.0025);
+            var bases = Ores.Where(o => o.Signature > 0).GroupBy(o => o.Signature)
+                .Select(g => (g.Key, string.Join("/", g.Select(o => russian && o.RuName != "" ? o.RuName : o.Name)), g.First().Color))
+                .Concat(Other.Select(o => (o.Base, o.Name, SalvageColor)));
+            foreach (var (b, names, color) in bases)
+                for (int n = 1; n <= maxCount; n++)
+                    if (Math.Abs(value - b * n) <= tol) res.Add(new SigMatch { Names = names, Base = b, Count = n, Color = color });
+            return res.OrderBy(m => m.Count).ToList();
+        }
+
         // ---------- Поиск: английское, русское название и транскрипция (как в Android) ----------
 
         public static bool Matches(Ore o, string query)

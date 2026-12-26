@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Утилита разработчика: образцы цифр HUD для распознавания сигнатуры. В релиз не входит. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../SCMinersOverlay/SignatureReader.cs" Link="SignatureReader.cs" />
+    <Compile Include="../SCMinersOverlay/SignatureTemplates.g.cs" Link="SignatureTemplates.g.cs" />
+    <PackageReference Include="SixLabors.ImageSharp" Version="3.1.6" />
+  </ItemGroup>
+</Project>

@@ -21,7 +21,8 @@ namespace SCMinersOverlay
         readonly Label codeStatus = new Label { AutoSize = true };
         readonly CheckedListBox list = new CheckedListBox { CheckOnClick = true, IntegralHeight = false };
         readonly CheckBox salvage = new CheckBox { Text = "Сальваж (обломки кораблей)" }, russian = new CheckBox { Text = "Русские названия руд" },
-            transposed = new CheckBox { Text = "Руды столбцами" }, autostart = new CheckBox { Text = "Запускать вместе с Windows" };
+            transposed = new CheckBox { Text = "Руды столбцами" }, autostart = new CheckBox { Text = "Запускать вместе с Windows" },
+            readSig = new CheckBox { Text = "Распознавать сигнатуру после скана (Tab)" }, saveCaps = new CheckBox { Text = "Сохранять снимки распознавания" };
         readonly ComboBox profiles = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, monitors = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         readonly Button move = new Button();
         readonly Dictionary<string, (TrackBar bar, Label val)> sliders = new Dictionary<string, (TrackBar, Label)>();
@@ -98,6 +99,21 @@ namespace SCMinersOverlay
             Style(myCode); myCode.Width = 130; myCode.Font = new Font("Consolas", 11f, FontStyle.Bold); myCode.ForeColor = Lav;
             mine.Controls.Add(myCode);
             t.Controls.Add(mine);
+
+            readSig.Checked = !s.SignatureOff; saveCaps.Checked = s.SaveCaptures;
+            readSig.CheckedChanged += (a, b) => { s.SignatureOff = !readSig.Checked; if (!readSig.Checked) overlay.ClearSignature(); Apply(); };
+            saveCaps.CheckedChanged += (a, b) => { s.SaveCaptures = saveCaps.Checked; Apply(); };
+            readSig.AutoSize = true; t.Controls.Add(readSig);
+            t.Controls.Add(Hint("Оверлей 15 раз в секунду смотрит на середину экрана и читает число у значка-булавки. " +
+                "Совпавшая руда подсвечивается на табло 20 секунд. Не ставьте табло на место этой плашки."));
+            var caps = Row();
+            saveCaps.AutoSize = true; caps.Controls.Add(saveCaps);
+            caps.Controls.Add(Btn("Папка", (a, b) =>
+            {
+                System.IO.Directory.CreateDirectory(SignatureWatcher.CapturesDir);
+                System.Diagnostics.Process.Start("explorer.exe", SignatureWatcher.CapturesDir);
+            }));
+            t.Controls.Add(caps);
             return Finish(t, list);
         }
 
@@ -244,7 +260,7 @@ namespace SCMinersOverlay
             move.BackColor = on ? Accent : PanelC;
         }
 
-        void Apply() { s.Save(); overlay.Redraw(); }
+        void Apply() { s.Save(); overlay.Redraw(); app.SyncWatcher(); }
 
         void NewProfile()
         {

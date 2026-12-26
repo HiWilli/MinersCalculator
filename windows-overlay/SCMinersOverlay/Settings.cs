@@ -32,6 +32,9 @@ namespace SCMinersOverlay
         [DataMember] public bool Visible = true;
         [DataMember] public int Active;
         [DataMember] public List<Profile> Profiles = new List<Profile>();
+        // «Выключено», а не «включено»: в старом файле поля нет, и распознавание тогда работает
+        [DataMember] public bool SignatureOff;
+        [DataMember] public bool SaveCaptures;
 
         public Profile Current
         {

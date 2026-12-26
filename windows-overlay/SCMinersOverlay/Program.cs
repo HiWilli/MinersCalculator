@@ -30,6 +30,7 @@ namespace SCMinersOverlay
         readonly NotifyIcon tray;
         readonly HotkeyWindow keys;
         readonly KeyboardHook hook;
+        readonly SignatureWatcher watcher;
         SettingsForm form;
 
         public OverlayApp()
@@ -50,6 +51,9 @@ namespace SCMinersOverlay
             // Star Citizen, пока он активен, не пропускает клавиши RegisterHotKey (raw input), поэтому основное —
             // низкоуровневый перехват клавиатуры; RegisterHotKey остаётся запасным путём вне игры.
             hook = new KeyboardHook(HookKey, keys.Handle);
+
+            watcher = new SignatureWatcher(v => { if (settings.Visible) overlay.ShowSignature(v); });
+            SyncWatcher();
 
             tray = new NotifyIcon
             {
@@ -85,12 +89,22 @@ namespace SCMinersOverlay
         public void ToggleVisible()
         {
             settings.Visible = !settings.Visible; settings.Save();
-            if (settings.Visible) { overlay.Redraw(); overlay.Show(); } else overlay.Hide();
+            if (settings.Visible) { overlay.Redraw(); overlay.Show(); } else { overlay.ClearSignature(); overlay.Hide(); }
+            SyncWatcher();
+        }
+
+        /** Где и надо ли искать плашку сигнатуры: экран текущего корабля, флажки из настроек. */
+        public void SyncWatcher()
+        {
+            watcher.SetScreen(overlay.TargetScreen.Bounds);
+            watcher.SaveCaptures = settings.SaveCaptures;
+            watcher.Enabled = !settings.SignatureOff && settings.Visible;
         }
 
         public void SelectProfile(int i)
         {
             settings.Active = i; settings.Save();
+            SyncWatcher();
             overlay.FlashProfile();
             form?.SyncFromProfile();
         }
@@ -162,6 +176,7 @@ namespace SCMinersOverlay
         {
             tray.Visible = false; tray.Dispose();
             hook.Dispose();
+            watcher.Dispose();
             keys.DestroyHandle();
             overlay.Close();
             settings.Save();

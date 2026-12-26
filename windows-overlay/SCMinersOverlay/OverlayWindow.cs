@@ -18,7 +18,12 @@ namespace SCMinersOverlay
         readonly Settings settings;
         readonly Timer topmost = new Timer { Interval = 1500 };
         readonly Timer bannerTimer = new Timer { Interval = 2500 };
+        readonly Timer sigTimer = new Timer { Interval = 1000 };
         bool moveMode, banner;
+        int sigValue = -1;
+        DateTime sigAt;
+        /** Сколько держать прочитанную сигнатуру после того, как плашка в игре пропала. */
+        const int HoldSeconds = 20;
         public event Action Moved;
 
         public OverlayWindow(Settings s)
@@ -32,7 +37,23 @@ namespace SCMinersOverlay
             topmost.Tick += (a, b) => { if (Visible) Native.SetWindowPos(Handle, Native.HWND_TOPMOST, 0, 0, 0, 0, Native.SWP_NOMOVE | Native.SWP_NOSIZE | Native.SWP_NOACTIVATE | Native.SWP_NOOWNERZORDER); };
             topmost.Start();
             bannerTimer.Tick += (a, b) => { bannerTimer.Stop(); banner = false; Redraw(); };
+            sigTimer.Tick += (a, b) =>
+            {
+                if (sigValue >= 0 && (DateTime.Now - sigAt).TotalSeconds <= HoldSeconds) return;
+                sigTimer.Stop(); sigValue = -1; Redraw();
+            };
         }
+
+        /** Сигнатура, прочитанная с экрана после скана: строка над таблицей и подсветка ячеек. */
+        public void ShowSignature(int value)
+        {
+            bool changed = value != sigValue;
+            sigValue = value; sigAt = DateTime.Now;
+            sigTimer.Start();
+            if (changed) Redraw();
+        }
+
+        public void ClearSignature() { if (sigValue < 0) return; sigTimer.Stop(); sigValue = -1; Redraw(); }
 
         protected override bool ShowWithoutActivation => true;
 
@@ -107,6 +128,9 @@ namespace SCMinersOverlay
         static readonly Color Muted = Color.FromArgb(0xB9, 0xC8, 0xDC);
         static readonly Color Frame = Color.FromArgb(0x7F, 0xE3, 0xE8);
         static readonly Color Lavender = Color.FromArgb(0xAF, 0xA3, 0xD6);
+        static readonly Color Hit = Color.FromArgb(0xFF, 0xE6, 0x6B);
+
+        static string Num(int v) => v.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', ' ');
 
         public void Redraw()
         {
@@ -133,31 +157,42 @@ namespace SCMinersOverlay
             float px = screenH / 80f * Clamp(p.Scale, 40, 300) / 100f; // ~13,5 px на 1080p при 100%
             string title = moveMode ? $"{p.Name} · перемещение: мышь или Ctrl+Alt+стрелки, F8 — готово" : banner ? p.Name : null;
 
-            // Таблица ячеек: [строка][столбец]
-            var cells = new List<List<(string text, Color color, bool head)>>();
+            // Прочитанная сигнатура: что это за руда и сколько камней
+            string sigLine = null;
+            var hits = new HashSet<(int, int)>();
+            if (sigValue >= 0)
+            {
+                var matches = OreData.MatchSignature(sigValue, settings.Russian);
+                sigLine = matches.Count == 0 ? $"◎ {Num(sigValue)} — нет в справочнике"
+                    : $"◎ {Num(sigValue)} → " + string.Join("  ·  ", matches.Take(3).Select(m => $"{m.Names} ×{m.Count}")) + (matches.Count > 3 ? "  …" : "");
+                foreach (var m in matches) hits.Add((m.Base, m.Count));
+            }
+
+            // Таблица ячеек: [строка][столбец]; hit — совпала с прочитанной сигнатурой
+            var cells = new List<List<(string text, Color color, bool head, bool hit)>>();
             if (rows.Count == 0)
-                cells.Add(new List<(string, Color, bool)> { ("Руды не выбраны: значок в трее → Настройки", Muted, false) });
+                cells.Add(new List<(string, Color, bool, bool)> { ("Руды не выбраны: значок в трее → Настройки", Muted, false, false) });
             else if (!p.Transposed)
             {
-                var head = new List<(string, Color, bool)> { ("", Muted, true) };
-                for (int n = 1; n <= rocks; n++) head.Add(("×" + n, Muted, true));
+                var head = new List<(string, Color, bool, bool)> { ("", Muted, true, false) };
+                for (int n = 1; n <= rocks; n++) head.Add(("×" + n, Muted, true, false));
                 cells.Add(head);
                 foreach (var r in rows)
                 {
-                    var line = new List<(string, Color, bool)> { (r.Name, r.Color, true) };
-                    for (int n = 1; n <= rocks; n++) line.Add(((r.Base * n).ToString(), r.Color, false));
+                    var line = new List<(string, Color, bool, bool)> { (r.Name, r.Color, true, false) };
+                    for (int n = 1; n <= rocks; n++) line.Add(((r.Base * n).ToString(), r.Color, false, hits.Contains((r.Base, n))));
                     cells.Add(line);
                 }
             }
             else
             {
-                var head = new List<(string, Color, bool)> { ("", Muted, true) };
-                head.AddRange(rows.Select(r => (r.Name, r.Color, true)));
+                var head = new List<(string, Color, bool, bool)> { ("", Muted, true, false) };
+                head.AddRange(rows.Select(r => (r.Name, r.Color, true, false)));
                 cells.Add(head);
                 for (int n = 1; n <= rocks; n++)
                 {
-                    var line = new List<(string, Color, bool)> { ("×" + n, Muted, true) };
-                    line.AddRange(rows.Select(r => ((r.Base * n).ToString(), r.Color, false)));
+                    var line = new List<(string, Color, bool, bool)> { ("×" + n, Muted, true, false) };
+                    line.AddRange(rows.Select(r => ((r.Base * n).ToString(), r.Color, false, hits.Contains((r.Base, n)))));
                     cells.Add(line);
                 }
             }
@@ -176,9 +211,11 @@ namespace SCMinersOverlay
                         colW[c] = Math.Max(colW[c], mg.MeasureString(r[c].text, r[c].head ? fHead : fNum, 2000, fmt).Width);
                 float gap = px * 0.9f, pad = px * 0.6f, rowH = px * 1.45f;
                 float titleH = title != null ? px * 1.3f : 0;
+                float sigH = sigLine != null ? px * 1.45f : 0;
                 float w = pad * 2 + colW.Sum() + gap * (cols - 1);
                 if (title != null) w = Math.Max(w, pad * 2 + mg.MeasureString(title, fTitle, 4000, fmt).Width);
-                float h = pad * 2 + titleH + rowH * cells.Count;
+                if (sigLine != null) w = Math.Max(w, pad * 2 + mg.MeasureString(sigLine, fNum, 4000, fmt).Width);
+                float h = pad * 2 + titleH + sigH + rowH * cells.Count;
 
                 var bmp = new Bitmap((int)Math.Ceiling(w), (int)Math.Ceiling(h), System.Drawing.Imaging.PixelFormat.Format32bppArgb);
                 using (var g = Graphics.FromImage(bmp))
@@ -194,7 +231,8 @@ namespace SCMinersOverlay
                         using (var pen = new Pen(Frame, Math.Max(2, px / 6))) g.DrawRectangle(pen, 1, 1, bmp.Width - 3, bmp.Height - 3);
 
                     if (title != null) Shadowed(g, title, fTitle, Lavender, pad, pad, fmt, px);
-                    float y = pad + titleH;
+                    if (sigLine != null) Shadowed(g, sigLine, fNum, Hit, pad, pad + titleH + (sigH - fNum.GetHeight(g)) / 2, fmt, px);
+                    float y = pad + titleH + sigH;
                     foreach (var r in cells)
                     {
                         float x = pad;
@@ -205,7 +243,14 @@ namespace SCMinersOverlay
                             // имена — влево, числа — вправо (разряды стоят друг под другом)
                             float tx = c == 0 || (p.Transposed && cells.IndexOf(r) == 0) ? x : x + colW[c] - tw;
                             float ty = y + (rowH - f.GetHeight(g)) / 2;
-                            Shadowed(g, r[c].text, f, r[c].color, tx, ty, fmt, px);
+                            if (r[c].hit)
+                            {
+                                float m = gap * 0.4f;
+                                var cell = new RectangleF(x - m, y + rowH * 0.06f, colW[c] + 2 * m, rowH * 0.88f);
+                                using (var fill = new SolidBrush(Color.FromArgb(70, Hit))) g.FillRectangle(fill, cell);
+                                using (var pen = new Pen(Hit, Math.Max(1.5f, px / 8))) g.DrawRectangle(pen, cell.X, cell.Y, cell.Width, cell.Height);
+                            }
+                            Shadowed(g, r[c].text, f, r[c].hit ? Hit : r[c].color, tx, ty, fmt, px);
                             x += colW[c] + gap;
                         }
                         y += rowH;
@@ -227,7 +272,7 @@ namespace SCMinersOverlay
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) { topmost.Dispose(); bannerTimer.Dispose(); }
+            if (disposing) { topmost.Dispose(); bannerTimer.Dispose(); sigTimer.Dispose(); }
             base.Dispose(disposing);
         }
     }
