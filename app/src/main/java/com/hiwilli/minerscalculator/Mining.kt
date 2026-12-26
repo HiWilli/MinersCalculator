@@ -301,7 +301,7 @@ object Mining {
                 results += ReverseResult(ship, party, best, cheapest, reason)
             }
         }
-        // Порядок кораблей как везде в приложении: Prospector, MOLE, Golem (по Catalog.ships); внутри корабля — соло, затем группа.
+        // Порядок кораблей как везде в приложении: Prospector, MOLE, Golem, Hyūn (по Catalog.ships); внутри корабля — соло, затем группа.
         return results.sortedBy { Catalog.ships.indexOf(it.ship) }
     }
 

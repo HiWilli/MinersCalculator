@@ -54,7 +54,7 @@ fun ReverseScreen(state: AppState) {
                 }
                 Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) { CrewSelector(state) }
                 Small("Для MOLE по камню работают ${Catalog.ship("mole").activeLasers(state.crew)} лазера; " +
-                    "для Prospector и Golem при экипаже больше 1 считается группа кораблей.")
+                    "для Prospector, Golem и Hyūn при экипаже больше 1 считается группа кораблей.")
             }
         }
         item { CurrentConfigCheck(state, mass, resist, instab) }
