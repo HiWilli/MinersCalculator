@@ -35,6 +35,8 @@ namespace SCMinersOverlay
         // «Выключено», а не «включено»: в старом файле поля нет, и распознавание тогда работает
         [DataMember] public bool SignatureOff;
         [DataMember] public bool SaveCaptures;
+        [DataMember] public bool SoundOff;        // звук, когда прочитанная сигнатура — из выбранных руд
+        [DataMember] public bool ClusterLimitOff; // не обрезать «×N» по размеру скоплений
 
         public Profile Current
         {

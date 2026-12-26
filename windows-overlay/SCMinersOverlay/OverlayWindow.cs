@@ -50,7 +50,18 @@ namespace SCMinersOverlay
             bool changed = value != sigValue;
             sigValue = value; sigAt = DateTime.Now;
             sigTimer.Start();
-            if (changed) Redraw();
+            if (!changed) return;
+            Redraw();
+            if (!settings.SoundOff && HitsBoard(value)) Chime.Play();
+        }
+
+        /** Сигнатура — одна из руд на табло (с учётом размера скоплений, если он включён). */
+        bool HitsBoard(int value)
+        {
+            bool limit = !settings.ClusterLimitOff;
+            var rows = OreData.Rows(settings.Ores, settings.Salvage, settings.Russian, limit);
+            return OreData.MatchSignature(value, settings.Russian, limit)
+                .Any(m => rows.Any(r => r.Base == m.Base && m.Count <= r.MaxRocks));
         }
 
         public void ClearSignature() { if (sigValue < 0) return; sigTimer.Stop(); sigValue = -1; Redraw(); }
@@ -148,12 +159,18 @@ namespace SCMinersOverlay
             }
         }
 
+        /** Ячейка «база × n»; пусто, если столько камней в скоплении этой руды не бывает. */
+        static string Cell(BoardRow r, int n) => n <= r.MaxRocks ? (r.Base * n).ToString() : "";
+
         static int Clamp(int v, int lo, int hi) => Math.Max(lo, Math.Min(hi, v));
 
         Bitmap Render(Profile p, int screenH)
         {
-            var rows = OreData.Rows(settings.Ores, settings.Salvage, settings.Russian);
+            bool limit = !settings.ClusterLimitOff;
+            var rows = OreData.Rows(settings.Ores, settings.Salvage, settings.Russian, limit);
             int rocks = Clamp(p.Rocks, 1, 10);
+            // Лишние столбцы не нужны: только квантаниум — только ×1 и ×2
+            if (limit && rows.Count > 0) rocks = Math.Min(rocks, rows.Max(r => r.MaxRocks));
             float px = screenH / 80f * Clamp(p.Scale, 40, 300) / 100f; // ~13,5 px на 1080p при 100%
             string title = moveMode ? $"{p.Name} · перемещение: мышь или Ctrl+Alt+стрелки, F8 — готово" : banner ? p.Name : null;
 
@@ -162,7 +179,7 @@ namespace SCMinersOverlay
             var hits = new HashSet<(int, int)>();
             if (sigValue >= 0)
             {
-                var matches = OreData.MatchSignature(sigValue, settings.Russian);
+                var matches = OreData.MatchSignature(sigValue, settings.Russian, limit);
                 sigLine = matches.Count == 0 ? $"◎ {Num(sigValue)} — нет в справочнике"
                     : $"◎ {Num(sigValue)} → " + string.Join("  ·  ", matches.Take(3).Select(m => $"{m.Names} ×{m.Count}")) + (matches.Count > 3 ? "  …" : "");
                 foreach (var m in matches) hits.Add((m.Base, m.Count));
@@ -180,7 +197,7 @@ namespace SCMinersOverlay
                 foreach (var r in rows)
                 {
                     var line = new List<(string, Color, bool, bool)> { (r.Name, r.Color, true, false) };
-                    for (int n = 1; n <= rocks; n++) line.Add(((r.Base * n).ToString(), r.Color, false, hits.Contains((r.Base, n))));
+                    for (int n = 1; n <= rocks; n++) line.Add((Cell(r, n), r.Color, false, hits.Contains((r.Base, n))));
                     cells.Add(line);
                 }
             }
@@ -192,7 +209,7 @@ namespace SCMinersOverlay
                 for (int n = 1; n <= rocks; n++)
                 {
                     var line = new List<(string, Color, bool, bool)> { ("×" + n, Muted, true, false) };
-                    line.AddRange(rows.Select(r => ((r.Base * n).ToString(), r.Color, false, hits.Contains((r.Base, n)))));
+                    line.AddRange(rows.Select(r => (Cell(r, n), r.Color, false, hits.Contains((r.Base, n)))));
                     cells.Add(line);
                 }
             }

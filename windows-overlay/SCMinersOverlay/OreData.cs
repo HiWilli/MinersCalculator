@@ -27,6 +27,7 @@ namespace SCMinersOverlay
     sealed class BoardRow
     {
         public string Name; public int Base; public Color Color;
+        public int MaxRocks = 99;   // больше камней в скоплении не бывает (см. OreData.MaxRocks)
     }
 
     static partial class OreData
@@ -49,7 +50,7 @@ namespace SCMinersOverlay
         public static readonly Color SalvageColor = Color.FromArgb(0xF2, 0xB8, 0x8C);
 
         /** Строки табло для выбранных руд, по возрастанию сигнатуры. */
-        public static List<BoardRow> Rows(IEnumerable<string> ids, bool salvage, bool russian)
+        public static List<BoardRow> Rows(IEnumerable<string> ids, bool salvage, bool russian, bool clusterLimit = false)
         {
             var set = new HashSet<string>(ids);
             var rows = Ores.Where(o => set.Contains(o.Id) && o.Signature > 0)
@@ -58,10 +59,34 @@ namespace SCMinersOverlay
                 {
                     Base = g.Key, Color = g.First().Color,
                     Name = string.Join("/", g.Select(o => russian && o.RuName != "" ? o.RuName : o.Name)),
+                    MaxRocks = clusterLimit ? g.Max(o => MaxRocksOf(o.Id)) : 99,
                 }).ToList();
             if (salvage) rows.AddRange(Other.Select(s => new BoardRow { Base = s.Base, Name = s.Name.Replace("Обломки кораблей (сальваж)", "Сальваж").Replace("Обломки ", "Сальваж "), Color = SalvageColor }));
             return rows.OrderBy(r => r.Base).ToList();
         }
+
+        // ---------- Сколько камней бывает в скоплении (cryon.rocks, игра 5.0.0) ----------
+
+        /**
+         * Наибольшее число камней в скоплении по типу камня. Меньше бывает (часть камней уже выкопана
+         * или далеко от точки скана — у нас есть снимки Torite ×1), больше — нет.
+         * Tungsten своего камня не имеет (встречается в Laranite/Lindinium) — взят как у соседей по уровню.
+         * Самоцветы без данных (Carinite, Sadaryx, Jaclium, Saldynium) — по наибольшему у самоцветов.
+         */
+        static readonly Dictionary<string, int> MaxRocks = new Dictionary<string, int>
+        {
+            ["quantainium"] = 2, ["stileron"] = 2, ["savrilium"] = 2,
+            ["riccite"] = 3, ["lindinium"] = 3, ["ouratite"] = 3,
+            ["gold"] = 4, ["bexalite"] = 4, ["taranite"] = 4, ["borase"] = 4, ["beryl"] = 4,
+            ["agricium"] = 5, ["tungsten"] = 5, ["laranite"] = 5, ["titanium"] = 5, ["torite"] = 5, ["aslarite"] = 5,
+            ["ice"] = 6, ["hephaestanite"] = 6, ["quartz"] = 6, ["tin"] = 6, ["copper"] = 6,
+            ["aluminum"] = 6, ["corundum"] = 6, ["iron"] = 6, ["silicon"] = 6,
+            ["glacosite"] = 21, ["aphorite"] = 21, ["dolivine"] = 21, ["beradom"] = 21,
+            ["feynmaline"] = 25, ["hadanite"] = 25, ["janalite"] = 25,
+        };
+        const int GemMaxRocks = 25, SalvageMaxCount = 20;
+
+        public static int MaxRocksOf(string id) => MaxRocks.TryGetValue(id, out var n) ? n : GemMaxRocks;
 
         // ---------- Что за руда по сигнатуре (как в Android: Mining.matchSignature) ----------
 
@@ -70,18 +95,24 @@ namespace SCMinersOverlay
             public string Names; public int Base, Count; public Color Color;
         }
 
-        /** Сигнатура = база × число камней; допуск — 0,25 %, но не меньше 10. Сначала меньшее число камней. */
-        public static List<SigMatch> MatchSignature(int value, bool russian, int maxCount = 20)
+        /**
+         * Сигнатура = база × число камней; допуск — 0,25 %, но не меньше 10. Сначала меньшее число камней.
+         * clusterLimit — не предлагать руду, если столько камней в её скоплении не бывает.
+         */
+        public static List<SigMatch> MatchSignature(int value, bool russian, bool clusterLimit = false)
         {
             var res = new List<SigMatch>();
             if (value <= 0) return res;
             double tol = Math.Max(10, value * 0.0025);
-            var bases = Ores.Where(o => o.Signature > 0).GroupBy(o => o.Signature)
-                .Select(g => (g.Key, string.Join("/", g.Select(o => russian && o.RuName != "" ? o.RuName : o.Name)), g.First().Color))
-                .Concat(Other.Select(o => (o.Base, o.Name, SalvageColor)));
-            foreach (var (b, names, color) in bases)
-                for (int n = 1; n <= maxCount; n++)
-                    if (Math.Abs(value - b * n) <= tol) res.Add(new SigMatch { Names = names, Base = b, Count = n, Color = color });
+            int Max(Ore o) => clusterLimit ? MaxRocksOf(o.Id) : SalvageMaxCount;
+            string Name(Ore o) => russian && o.RuName != "" ? o.RuName : o.Name;
+            foreach (var g in Ores.Where(o => o.Signature > 0).GroupBy(o => o.Signature))
+                for (int n = 1, top = g.Max(Max); n <= top; n++)
+                    if (Math.Abs(value - g.Key * n) <= tol)
+                        res.Add(new SigMatch { Names = string.Join("/", g.Where(o => Max(o) >= n).Select(Name)), Base = g.Key, Count = n, Color = g.First().Color });
+            foreach (var o in Other)
+                for (int n = 1; n <= SalvageMaxCount; n++)
+                    if (Math.Abs(value - o.Base * n) <= tol) res.Add(new SigMatch { Names = o.Name, Base = o.Base, Count = n, Color = SalvageColor });
             return res.OrderBy(m => m.Count).ToList();
         }
 

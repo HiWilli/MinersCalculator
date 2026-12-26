@@ -22,7 +22,9 @@ namespace SCMinersOverlay
         readonly CheckedListBox list = new CheckedListBox { CheckOnClick = true, IntegralHeight = false };
         readonly CheckBox salvage = new CheckBox { Text = "Сальваж (обломки кораблей)" }, russian = new CheckBox { Text = "Русские названия руд" },
             transposed = new CheckBox { Text = "Руды столбцами" }, autostart = new CheckBox { Text = "Запускать вместе с Windows" },
-            readSig = new CheckBox { Text = "Распознавать сигнатуру после скана (Tab)" }, saveCaps = new CheckBox { Text = "Сохранять снимки распознавания" };
+            readSig = new CheckBox { Text = "Распознавать сигнатуру после скана (Tab)" }, saveCaps = new CheckBox { Text = "Сохранять снимки распознавания" },
+            sound = new CheckBox { Text = "Звук, если это руда с табло" },
+            clusters = new CheckBox { Text = "Учитывать размер скоплений" };
         readonly ComboBox profiles = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList }, monitors = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
         readonly Button move = new Button();
         readonly Dictionary<string, (TrackBar bar, Label val)> sliders = new Dictionary<string, (TrackBar, Label)>();
@@ -39,8 +41,8 @@ namespace SCMinersOverlay
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Bg; ForeColor = TextC;
             Font = new Font("Segoe UI", 9.5f);
-            ClientSize = new Size(820, 600);
-            MinimumSize = new Size(760, 560);
+            ClientSize = new Size(820, 720);
+            MinimumSize = new Size(760, 640);
             StartPosition = FormStartPosition.CenterScreen;
 
             var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, Padding = new Padding(10) };
@@ -92,7 +94,11 @@ namespace SCMinersOverlay
             salvage.Checked = s.Salvage; russian.Checked = s.Russian;
             salvage.CheckedChanged += (a, b) => { s.Salvage = salvage.Checked; Apply(); };
             russian.CheckedChanged += (a, b) => { s.Russian = russian.Checked; Apply(); };
-            foreach (var c in new[] { salvage, russian }) { c.AutoSize = true; t.Controls.Add(c); }
+            clusters.Checked = !s.ClusterLimitOff;
+            clusters.CheckedChanged += (a, b) => { s.ClusterLimitOff = !clusters.Checked; Apply(); };
+            foreach (var c in new[] { salvage, russian, clusters }) { c.AutoSize = true; t.Controls.Add(c); }
+            t.Controls.Add(Hint("Больше камней в скоплении в 5.0 не бывает: легендарные (Quantainium) — до 2, эпические — до 3, " +
+                "редкие — до 4, необычные — до 5, обычные — до 6 (cryon.rocks). Лишние «×N» на табло пусты."));
 
             var mine = Row();
             mine.Controls.Add(new Label { Text = "Код этого набора:", AutoSize = true, ForeColor = MutedC, Margin = new Padding(0, 6, 4, 0) });
@@ -114,6 +120,13 @@ namespace SCMinersOverlay
                 System.Diagnostics.Process.Start("explorer.exe", SignatureWatcher.CapturesDir);
             }));
             t.Controls.Add(caps);
+
+            sound.Checked = !s.SoundOff;
+            sound.CheckedChanged += (a, b) => { s.SoundOff = !sound.Checked; Apply(); };
+            var snd = Row();
+            sound.AutoSize = true; snd.Controls.Add(sound);
+            snd.Controls.Add(Btn("Послушать", (a, b) => Chime.Play()));
+            t.Controls.Add(snd);
             return Finish(t, list);
         }
 
