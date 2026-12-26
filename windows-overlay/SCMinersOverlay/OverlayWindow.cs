@@ -172,7 +172,7 @@ namespace SCMinersOverlay
             // Лишние столбцы не нужны: только квантаниум — только ×1 и ×2
             if (limit && rows.Count > 0) rocks = Math.Min(rocks, rows.Max(r => r.MaxRocks));
             float px = screenH / 80f * Clamp(p.Scale, 40, 300) / 100f; // ~13,5 px на 1080p при 100%
-            string title = moveMode ? $"{p.Name} · перемещение: мышь или Ctrl+Alt+стрелки, F8 — готово" : banner ? p.Name : null;
+            string title = moveMode ? $"{p.Name} · перемещение: мышь или Shift+Alt+стрелки, F8 — готово" : banner ? p.Name : null;
 
             // Прочитанная сигнатура: что это за руда и сколько камней
             string sigLine = null;

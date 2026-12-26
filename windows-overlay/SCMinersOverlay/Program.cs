@@ -42,11 +42,12 @@ namespace SCMinersOverlay
             overlay.Redraw();
             if (settings.Visible) overlay.Show();
 
-            // F6–F8, а не F9: Ctrl+Alt+F9 уже занят оверлеем Escobarium — обе программы работают вместе.
+            // Shift+Alt, а не Ctrl+Alt: Ctrl в Star Citizen — «лечь» / стрейф вниз и срабатывал в игре при каждом нажатии.
+            // F6–F8, а не F9: F9 занят оверлеем Escobarium — обе программы работают вместе.
             keys = new HotkeyWindow(OnHotkey);
-            const uint CA = Native.MOD_CONTROL | Native.MOD_ALT | Native.MOD_NOREPEAT;
+            const uint CA = Native.MOD_SHIFT | Native.MOD_ALT | Native.MOD_NOREPEAT;
             var failed = new[] { (HK_TOGGLE, Keys.F6), (HK_PROFILE, Keys.F7), (HK_MOVE, Keys.F8) }
-                .Where(k => !Native.RegisterHotKey(keys.Handle, k.Item1, CA, (uint)k.Item2)).Select(k => "Ctrl+Alt+" + k.Item2).ToList();
+                .Where(k => !Native.RegisterHotKey(keys.Handle, k.Item1, CA, (uint)k.Item2)).Select(k => "Shift+Alt+" + k.Item2).ToList();
 
             // Star Citizen, пока он активен, не пропускает клавиши RegisterHotKey (raw input), поэтому основное —
             // низкоуровневый перехват клавиатуры; RegisterHotKey остаётся запасным путём вне игры.
@@ -72,15 +73,15 @@ namespace SCMinersOverlay
         void BuildMenu()
         {
             var m = tray.ContextMenuStrip; m.Items.Clear();
-            m.Items.Add(new ToolStripMenuItem("Показывать табло", null, (a, b) => ToggleVisible()) { Checked = settings.Visible, ShortcutKeyDisplayString = "Ctrl+Alt+F6" });
-            var ships = new ToolStripMenuItem("Корабль") { ShortcutKeyDisplayString = "Ctrl+Alt+F7" };
+            m.Items.Add(new ToolStripMenuItem("Показывать табло", null, (a, b) => ToggleVisible()) { Checked = settings.Visible, ShortcutKeyDisplayString = "Shift+Alt+F6" });
+            var ships = new ToolStripMenuItem("Корабль") { ShortcutKeyDisplayString = "Shift+Alt+F7" };
             for (int i = 0; i < settings.Profiles.Count; i++)
             {
                 int k = i;
                 ships.DropDownItems.Add(new ToolStripMenuItem(settings.Profiles[i].Name, null, (a, b) => SelectProfile(k)) { Checked = i == settings.Active });
             }
             m.Items.Add(ships);
-            m.Items.Add(new ToolStripMenuItem("Переместить табло", null, (a, b) => SetMove(!overlay.MoveMode)) { Checked = overlay.MoveMode, ShortcutKeyDisplayString = "Ctrl+Alt+F8" });
+            m.Items.Add(new ToolStripMenuItem("Переместить табло", null, (a, b) => SetMove(!overlay.MoveMode)) { Checked = overlay.MoveMode, ShortcutKeyDisplayString = "Shift+Alt+F8" });
             m.Items.Add(new ToolStripMenuItem("Настройки…", null, (a, b) => ShowSettings()));
             m.Items.Add(new ToolStripSeparator());
             m.Items.Add(new ToolStripMenuItem("Выход", null, (a, b) => ExitThread()));
@@ -113,7 +114,7 @@ namespace SCMinersOverlay
         {
             if (on && !settings.Visible) ToggleVisible();
             overlay.MoveMode = on;
-            const uint CA = Native.MOD_CONTROL | Native.MOD_ALT;
+            const uint CA = Native.MOD_SHIFT | Native.MOD_ALT;
             var nudge = new[] { (HK_LEFT, Keys.Left), (HK_RIGHT, Keys.Right), (HK_UP, Keys.Up), (HK_DOWN, Keys.Down), (HK_MORE, Keys.PageUp), (HK_LESS, Keys.PageDown) };
             // стрелки занимаем только на время перемещения, чтобы не мешать другим программам
             foreach (var (id, key) in nudge)
@@ -121,7 +122,7 @@ namespace SCMinersOverlay
             form?.SyncMoveButton(on);
         }
 
-        /** Ctrl+Alt+клавиша из перехвата: id горячей клавиши или 0, если комбинация не наша. */
+        /** Shift+Alt+клавиша из перехвата: id горячей клавиши или 0, если комбинация не наша. */
         int HookKey(Keys key)
         {
             switch (key)
@@ -145,6 +146,7 @@ namespace SCMinersOverlay
 
         void OnHotkey(int id)
         {
+            Native.MaskModifiers(); // чтобы Shift+Alt не переключил раскладку
             int step = Math.Max(2, overlay.TargetScreen.Bounds.Height / 216); // ~5 px на 1080p
             switch (id)
             {
@@ -197,7 +199,7 @@ namespace SCMinersOverlay
     }
 
     /**
-     * Низкоуровневый перехват клавиатуры (WH_KEYBOARD_LL): видит Ctrl+Alt+F6…F8 и в активной игре.
+     * Низкоуровневый перехват клавиатуры (WH_KEYBOARD_LL): видит Shift+Alt+F6…F8 и в активной игре.
      * Наши комбинации до игры не доходят. Действие выполняется после возврата из перехватчика,
      * чтобы Windows не сняла перехват за медленный ответ.
      */
@@ -228,7 +230,7 @@ namespace SCMinersOverlay
                 bool down = msg == Native.WM_KEYDOWN || msg == Native.WM_SYSKEYDOWN;
                 bool up = msg == Native.WM_KEYUP || msg == Native.WM_SYSKEYUP;
                 if (up && held.Remove(vk)) return (IntPtr)1;
-                if (down && Down(Native.VK_CONTROL) && Down(Native.VK_MENU) && !Down(Native.VK_SHIFT)
+                if (down && Down(Native.VK_SHIFT) && Down(Native.VK_MENU) && !Down(Native.VK_CONTROL)
                     && !Down(Native.VK_LWIN) && !Down(Native.VK_RWIN))
                 {
                     int id = map((Keys)vk);

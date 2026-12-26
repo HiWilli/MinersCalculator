@@ -171,7 +171,7 @@ namespace SCMinersOverlay
         Control ProfilePanel()
         {
             var t = Column("КОРАБЛЬ И ПОЛОЖЕНИЕ");
-            t.Controls.Add(Hint("У каждого корабля своё удобное место для табло. Переключение в игре — Ctrl+Alt+F7."));
+            t.Controls.Add(Hint("У каждого корабля своё удобное место для табло. Переключение в игре — Shift+Alt+F7."));
             var pr = Row();
             Style(profiles); profiles.Width = 170;
             profiles.SelectedIndexChanged += (a, b) => { if (!syncing && profiles.SelectedIndex >= 0) app.SelectProfile(profiles.SelectedIndex); };
@@ -208,8 +208,8 @@ namespace SCMinersOverlay
             SyncMoveButton(false);
             t.Controls.Add(move);
 
-            t.Controls.Add(Hint("В игре: Ctrl+Alt+F6 — показать/скрыть, Ctrl+Alt+F7 — следующий корабль, Ctrl+Alt+F8 — перемещение " +
-                "(стрелки с Ctrl+Alt двигают табло, PgUp/PgDn с Ctrl+Alt — видимость).\n" +
+            t.Controls.Add(Hint("В игре: Shift+Alt+F6 — показать/скрыть, Shift+Alt+F7 — следующий корабль, Shift+Alt+F8 — перемещение " +
+                "(стрелки с Shift+Alt двигают табло, PgUp/PgDn с Shift+Alt — видимость).\n" +
                 "Если табло не видно поверх игры: в свойствах StarCitizen.exe → «Совместимость» снимите «Отключить оптимизацию во весь экран» или включите Borderless."));
 
             autostart.AutoSize = true;

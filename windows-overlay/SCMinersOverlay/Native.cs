@@ -43,6 +43,21 @@ namespace SCMinersOverlay
         [DllImport("user32.dll")] public static extern bool PostMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
         public const int WM_APP_HOTKEY = 0x8001;
 
+        [DllImport("user32.dll")] public static extern void keybd_event(byte vk, byte scan, uint flags, UIntPtr extra);
+        public const uint KEYEVENTF_KEYUP = 2;
+        /** Неназначенная клавиша: её нажатие ничего не делает, но «разбивает» Alt+Shift (так делает и AutoHotkey). */
+        public const byte VK_MASK = 0xE8;
+
+        /**
+         * Alt+Shift — переключение раскладки, и срабатывает оно, если между нажатием и отпусканием
+         * модификаторов не было других клавиш. Нашу F-клавишу перехват глушит, поэтому вставляем пустую.
+         */
+        public static void MaskModifiers()
+        {
+            keybd_event(VK_MASK, 0, 0, UIntPtr.Zero);
+            keybd_event(VK_MASK, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        }
+
         /** Вывод 32-битной картинки с альфа-каналом в слоёное окно; alpha — общая прозрачность 0–255. */
         public static void Present(IntPtr hwnd, Bitmap bmp, Point pos, byte alpha)
         {
