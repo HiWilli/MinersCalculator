@@ -7,7 +7,7 @@ using System.Text;
 
 namespace SCMinersOverlay
 {
-    /** Положение и вид табло для одного корабля: у Prospector, MOLE и Golem HUD устроен по-разному. */
+    /** Положение и вид табло для одного корабля: у Prospector, MOLE, Golem и Hyūn HUD устроен по-разному. */
     [DataContract]
     sealed class Profile
     {
@@ -37,6 +37,9 @@ namespace SCMinersOverlay
         [DataMember] public bool SaveCaptures;
         [DataMember] public bool SoundOff;        // звук, когда прочитанная сигнатура — из выбранных руд
         [DataMember] public bool ClusterLimitOff; // не обрезать «×N» по размеру скоплений
+        // какие профили по умолчанию уже предлагались: в старом файле поля нет (0) — тогда добавляем новые корабли один раз
+        [DataMember] public int ProfilesVersion = CurrentProfilesVersion;
+        const int CurrentProfilesVersion = 1;
 
         public Profile Current
         {
@@ -53,7 +56,18 @@ namespace SCMinersOverlay
             yield return new Profile { Name = "Prospector", X = 0.68, Y = 0.60 };
             yield return new Profile { Name = "MOLE", X = 0.68, Y = 0.66 };
             yield return new Profile { Name = "Golem", X = 0.66, Y = 0.58 };
+            yield return Hyun();
             yield return new Profile { Name = "ROC", X = 0.70, Y = 0.55, Rocks = 4 };
+        }
+
+        static Profile Hyun() => new Profile { Name = "Hyūn", X = 0.68, Y = 0.60 };
+
+        /** Корабли, появившиеся после первого запуска, — в конец списка профилей, один раз (удалённый не возвращается). */
+        void AddNewProfiles()
+        {
+            if (ProfilesVersion < 1 && Profiles.Count > 0 && !Profiles.Exists(p => p.Name.StartsWith("Hy", StringComparison.OrdinalIgnoreCase)))
+                Profiles.Add(Hyun());
+            ProfilesVersion = CurrentProfilesVersion;
         }
 
         static string Dir => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "SCMinersOverlay");
@@ -70,6 +84,7 @@ namespace SCMinersOverlay
                         var s = (Settings)new DataContractJsonSerializer(typeof(Settings)).ReadObject(f);
                         if (s.Ores == null) s.Ores = new List<string>();
                         if (s.Profiles == null) s.Profiles = new List<Profile>();
+                        s.AddNewProfiles();
                         return s;
                     }
             }

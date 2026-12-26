@@ -8,9 +8,13 @@ namespace SCMinersOverlay
      * Распознавание сигнатуры, которую HUD показывает после импульса сканирования (Tab):
      * плашка «значок-булавка + число вида 17,200». Только по пикселям снимка экрана: память игры не читается.
      *
-     * Цифры светлые, бело-голубые, значок — бледно-жёлто-зелёный. По этому они и отличаются друг от друга
-     * и от фона. Число — ряд светлых пятен одной высоты, справа от значка. Цифра определяется
-     * сравнением с образцами (SignatureTemplates.g.cs), снятыми со скриншотов игры.
+     * Цифры светлые, почти белые; значок цветной, и цвет зависит от корабля (у каждого свой HUD):
+     * жёлто-зелёный у Prospector, сиреневый у Hyūn, оранжевый у Golem и MOLE. По цвету значок и цифры
+     * отличаются друг от друга и от фона. Число — ряд светлых пятен одной высоты, справа от значка.
+     * Цифра определяется сравнением с образцами (SignatureTemplates.g.cs), снятыми со скриншотов игры.
+     * Шрифт у кораблей тоже разный, но сравниваем со всеми образцами сразу: цифру, которой ещё нет
+     * на скриншотах одного корабля, часто узнаём по похожему шрифту другого (проверено SignatureTrainer:
+     * так ошибок заметно меньше, чем при сравнении только со «своими» образцами).
      * Значки сигнатур корабля (ИК, ЭМ, сечение) другой формы: такие числа отбрасываются.
      *
      * Пиксели — 0xRRGGBB, построчно. Класс не зависит от System.Drawing, поэтому проверяется и на Linux.
@@ -18,6 +22,10 @@ namespace SCMinersOverlay
     static class SignatureReader
     {
         public const int GW = 6, GH = 9;
+
+        /** Цвет значка-булавки — по нему понятно, чей это HUD и с какими образцами цифр сравнивать. */
+        public enum Hud { Yellow, Purple, Orange }
+        public static readonly Hud[] Huds = { Hud.Yellow, Hud.Purple, Hud.Orange };
 
         public sealed class Glyph
         {
@@ -33,6 +41,7 @@ namespace SCMinersOverlay
             public int X, Y, W, H;
             public readonly List<Glyph> Glyphs = new List<Glyph>();
             public bool Pin;
+            public Hud Hud;
             public string IconInfo = "";
             public int Value = -1;
             public string Text => string.Concat(Glyphs.Select(g => g.Comma ? "," : g.Digit >= 0 ? g.Digit.ToString() : "?"));
@@ -53,11 +62,37 @@ namespace SCMinersOverlay
             return g >= 215 && b >= 200 && r >= 150 && Math.Abs(g - b) < 40;
         }
 
-        /** Бледно-жёлто-зелёный: значок у числа. Оранжевые надписи HUD (R > G) не подходят. */
-        static bool IsIcon(int p)
+        /** Цифры у сиреневой булавки (Hyūn): белые с голубым или зелёным отливом. */
+        static bool IsTextPurple(int p)
         {
             int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
-            return g >= 170 && r >= 140 && g - b >= 35 && r <= g + 10;
+            return g >= 180 && b >= 170 && r >= 140;
+        }
+
+        /** Цифры у оранжевой булавки (Golem, MOLE): бежевые или бледно-зелёные; сама булавка (R заметно больше G) не подходит. */
+        static bool IsTextOrange(int p)
+        {
+            int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+            return g >= 170 && b >= 120 && r >= 150 && r <= g + 15 && g >= b - 25;
+        }
+
+        static Func<int, bool> TextOf(Hud hud, bool loose) =>
+            hud == Hud.Purple ? IsTextPurple : hud == Hud.Orange ? IsTextOrange : loose ? (Func<int, bool>)IsTextHi : IsText;
+
+        /**
+         * Значок у числа. Жёлто-зелёный (Prospector): оранжевые надписи HUD (R > G) не подходят.
+         * Сиреневый (Hyūn): синий канал заметно сильнее зелёного. Оранжевый (Golem, MOLE): R > G > B; у Golem на светлом
+         * фоне булавка желтеет (R − G ≈ 10–30), у Prospector R − G не больше ~5.
+         */
+        static bool IsIcon(int p, Hud hud)
+        {
+            int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+            switch (hud)
+            {
+                case Hud.Purple: return b >= 200 && b - g >= 50 && r >= 90 && r <= b - 30;
+                case Hud.Orange: return r >= 200 && r - g >= 8 && g - b >= 40;
+                default: return g >= 170 && r >= 140 && g - b >= 35 && r <= g + 10;
+            }
         }
 
         /**
@@ -108,12 +143,12 @@ namespace SCMinersOverlay
             return res;
         }
 
-        [ThreadStatic] static bool[] iconMask;
+        [ThreadStatic] static bool[][] iconMasks;
 
         /** Все числа на снимке; Value ≥ 0 — у тех, что надёжно прочитаны и стоят у значка-булавки. */
-        public static List<Word> Scan(int[] px, int w, int h, bool onlyPinned = false, bool loose = false)
+        public static List<Word> Scan(int[] px, int w, int h, Hud hud = Hud.Yellow, bool onlyPinned = false, bool loose = false)
         {
-            Func<int, bool> isText = loose ? (Func<int, bool>)IsTextHi : IsText;
+            Func<int, bool> isText = TextOf(hud, loose);
             var comps = Components(px, w, h, isText).Where(c => c.N >= 2 && c.H <= 60 && c.W <= 90).OrderBy(c => c.X0).ToList();
             var used = new bool[comps.Count];
             var words = new List<Word>();
@@ -146,7 +181,7 @@ namespace SCMinersOverlay
                 // хвостовая запятая — не часть числа
                 while (parts.Count > 1 && parts[parts.Count - 1].comma) parts.RemoveAt(parts.Count - 1);
 
-                var word = new Word { X = seed.X0, Y = top, W = right - seed.X0 + 1, H = H };
+                var word = new Word { X = seed.X0, Y = top, W = right - seed.X0 + 1, H = H, Hud = hud };
                 double digitW = parts.Where(p => !p.comma && p.c.W >= 0.45 * H).Select(p => (double)p.c.W).DefaultIfEmpty(0.65 * H).Min();
                 foreach (var (c, comma) in parts)
                 {
@@ -248,6 +283,9 @@ namespace SCMinersOverlay
             return saa <= 0 || sbb <= 0 ? 0 : sab / Math.Sqrt(saa * sbb);
         }
 
+        /** Отладка (SignatureTrainer): что нашлось похожего на значок. */
+        public static Action<string> Trace { get; set; }
+
         public const double MinScore = 0.60, MinMargin = 0.08;
 
         /** Ближайший образец; запас (Margin) — до лучшего образца другой цифры. */
@@ -268,12 +306,21 @@ namespace SCMinersOverlay
             g.Digit = g.Score >= MinScore && g.Margin >= MinMargin ? top : -1;
         }
 
-        /** Число в формате «1,234,567»: первая группа 1–3 цифры, остальные ровно по 3. */
+        /** Для проверки образцов (SignatureTrainer): как была бы узнана цифра с такой сеткой и пропорциями. */
+        public static Glyph ClassifyGrid(float[] grid, double aspect)
+        {
+            var g = new Glyph { W = (int)Math.Round(aspect * 1000), H = 1000, Grid = grid };
+            Classify(g);
+            return g;
+        }
+
+        /** Число в формате «1,234» или «1,234,567»: первая группа 1–3 цифры, остальные ровно по 3. */
         static int Parse(Word word)
         {
             if (!word.Pin || word.Glyphs.Count == 0 || word.Glyphs.Any(g => !g.Comma && g.Digit < 0)) return -1;
             var groups = word.Text.Split(',');
-            if (groups[0].Length < 1 || groups[0].Length > 3 || groups.Skip(1).Any(gr => gr.Length != 3) || groups.Length > 3) return -1;
+            // все сигнатуры в игре не меньше 2 000: число без запятой — это обрывок плашки (мелкий шрифт развалился)
+            if (groups.Length < 2 || groups[0].Length < 1 || groups[0].Length > 3 || groups.Skip(1).Any(gr => gr.Length != 3) || groups.Length > 3) return -1;
             return int.TryParse(string.Concat(groups), out int v) ? v : -1;
         }
 
@@ -284,13 +331,14 @@ namespace SCMinersOverlay
         static void CheckIcon(int[] px, int w, int h, Word word, bool loose = false)
         {
             int H = word.H;
-            int x0 = Math.Max(0, word.X - 4 * H), x1 = word.X - 1;
+            // край цифры сглажен и на цветной подложке бывает того же оттенка, что значок, — столбец у цифры не берём
+            int x0 = Math.Max(0, word.X - 4 * H), x1 = word.X - 2;
             int y0 = Math.Max(0, word.Y - 2 * H), y1 = Math.Min(h - 1, word.Y + 3 * H);
             if (x1 <= x0) return;
             int n = 0, bx0 = int.MaxValue, by0 = int.MaxValue, bx1 = -1, by1 = -1;
             for (int y = y0; y <= y1; y++)
                 for (int x = x0; x <= x1; x++)
-                    if (loose ? IsBright(px[y * w + x]) : IsIcon(px[y * w + x]))
+                    if (loose ? IsBright(px[y * w + x]) : IsIcon(px[y * w + x], word.Hud))
                     {
                         n++;
                         if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y;
@@ -301,8 +349,9 @@ namespace SCMinersOverlay
             double fill = n / ((by1 - by0 + 1.0) * (bx1 - bx0 + 1.0));
             word.IconInfo = $"значок h={ih:0.00} w={iw:0.00} зазор={gap:0.00} cy={cy:0.00} заполн={fill:0.00} n={n}";
             double dens = n / (double)(H * H);
-            word.Pin = ih >= 1.8 && ih <= 2.7 && iw >= 1.4 && iw <= 2.5 && gap >= 0.3 && gap <= 1.6 && Math.Abs(cy) <= 0.6
-                && fill >= 0.2 && fill <= 0.41 && dens >= 0.8 && dens <= 2.0;
+            // при крупном интерфейсе (3440×1440) цифры относительно булавки выше: булавка ≈ 1,6–1,9 цифры, а не 2+
+            word.Pin = ih >= 1.5 && ih <= 2.7 && iw >= 1.2 && iw <= 2.5 && gap >= 0.3 && gap <= 1.6 && Math.Abs(cy) <= 0.6
+                && fill >= 0.2 && fill <= 0.5 && dens >= 0.6 && dens <= 2.0;
         }
 
         /** Самый неуверенный разряд числа: чем больше, тем надёжнее прочтение. */
@@ -318,25 +367,43 @@ namespace SCMinersOverlay
         /** sawPin — на снимке была плашка с булавкой, даже если число прочитать не удалось. */
         public static List<Word> Find(int[] px, int w, int h, out bool sawPin)
         {
-            var found = Find(px, w, h, false, out sawPin);
+            // маски значков всех цветов за один проход, без делегата на каждый пиксель: это самая частая работа
+            if (iconMasks == null || iconMasks[0].Length != w * h) iconMasks = new[] { new bool[w * h], new bool[w * h], new bool[w * h] };
+            bool[] yellow = iconMasks[0], purple = iconMasks[1], orange = iconMasks[2];
+            for (int i = 0; i < w * h; i++)
+            {
+                int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
+                yellow[i] = g >= 170 && r >= 140 && g - bl >= 35 && r <= g + 10;
+                purple[i] = bl >= 200 && bl - g >= 50 && r >= 90 && r <= bl - 30;
+                orange[i] = r >= 200 && r - g >= 8 && g - bl >= 40;
+            }
+            sawPin = false;
+            var found = new List<Word>();
+            foreach (var hud in Huds)
+            {
+                found.AddRange(Find(px, w, h, iconMasks[(int)hud], hud, false, out bool saw));
+                sawPin |= saw;
+            }
+            // жёлто-оранжевая булавка Golem может попасть и в жёлтую маску: одна плашка — одно число, самое уверенное
+            found = found.OrderByDescending(Confidence)
+                .Aggregate(new List<Word>(), (acc, x) => { if (!acc.Any(a => Math.Abs(a.X - x.X) < 2 * x.H && Math.Abs(a.Y - x.Y) < x.H)) acc.Add(x); return acc; });
             if (found.Count > 0) return found;
-            // ничего не прочитали — возможно, HUD выцвел на ярком фоне: ищем булавку по форме среди светлых точек
-            found = Find(px, w, h, true, out bool sawLoose);
+            // ничего не прочитали — возможно, HUD Prospector выцвел на ярком фоне: ищем булавку по форме среди светлых точек
+            var mask = iconMasks[0];
+            for (int i = 0; i < w * h; i++)
+            {
+                int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255;
+                mask[i] = g >= 185 && r >= 150 && r <= g + 10;
+            }
+            found = Find(px, w, h, mask, Hud.Yellow, true, out bool sawLoose);
             sawPin |= sawLoose;
             return found;
         }
 
-        static List<Word> Find(int[] px, int w, int h, bool loose, out bool sawPin)
+        /** Маска портится (см. Components). */
+        static List<Word> Find(int[] px, int w, int h, bool[] mask, Hud hud, bool loose, out bool sawPin)
         {
             sawPin = false;
-            // маска значков без делегата на каждый пиксель: это самая частая работа (25 раз в секунду)
-            if (iconMask == null || iconMask.Length < w * h) iconMask = new bool[w * h];
-            var mask = iconMask;
-            for (int i = 0; i < w * h; i++)
-            {
-                int p = px[i], r = (p >> 16) & 255, g = (p >> 8) & 255, bl = p & 255;
-                mask[i] = loose ? g >= 185 && r >= 150 && r <= g + 10 : g >= 170 && r >= 140 && g - bl >= 35 && r <= g + 10;
-            }
             var icons = Components(mask, w, h).Where(c => c.N >= 3).ToList();
             // кольцо булавки и подставка под ним — отдельные пятна: объединяем близкие
             var boxes = new List<Comp>();
@@ -352,6 +419,7 @@ namespace SCMinersOverlay
             {
                 // булавка: почти квадратная рамка, заполнена примерно на треть (кольцо + подставка)
                 double fill = b.N / (double)(b.W * b.H);
+                if (Trace != null && b.H >= 8) Trace($"{hud} box [{b.X0},{b.Y0} {b.W}x{b.H}] fill={fill:0.00} n={b.N}");
                 if (b.H < 8 || b.H > 90 || b.W < 0.6 * b.H || b.W > 1.25 * b.H || fill < 0.18 || fill > 0.5) continue;
                 double dh = b.H / 2.1; // примерная высота цифр
                 int x0 = Math.Max(0, b.X0 - 2), x1 = Math.Min(w - 1, (int)(b.X1 + 10 * dh));
@@ -359,7 +427,7 @@ namespace SCMinersOverlay
                 int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
                 var sub = new int[cw * ch];
                 for (int y = 0; y < ch; y++) Array.Copy(px, (y0 + y) * w + x0, sub, y * cw, cw);
-                var pinned = Scan(sub, cw, ch, true, loose);
+                var pinned = Scan(sub, cw, ch, hud, true, loose);
                 if (pinned.Count > 0) sawPin = true;
                 foreach (var word in pinned.Where(x => x.Value >= 0))
                 {
