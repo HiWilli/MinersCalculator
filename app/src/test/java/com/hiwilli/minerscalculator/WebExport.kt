@@ -48,7 +48,7 @@ class WebExport {
         is Ore -> v(mapOf("id" to x.id, "name" to x.name, "rarity" to x.rarity, "method" to x.method, "deposit" to x.deposit,
             "oreResist" to x.oreResist, "oreInstab" to x.oreInstab, "rockResist" to x.rockResist, "rockInstab" to x.rockInstab,
             "rockEstimated" to x.rockEstimated, "price" to x.price, "recipes" to x.recipes, "signature" to x.signature,
-            "signatureNote" to x.signatureNote, "cluster" to x.cluster, "locations" to x.locations, "unitPrice" to x.unitPrice))
+            "signatureNote" to x.signatureNote, "cluster" to x.cluster, "maxRocks" to x.maxRocks, "locations" to x.locations, "unitPrice" to x.unitPrice))
         is Pair<*, *> -> v(listOf(x.first, x.second))
         else -> error("Нет сериализации для ${x::class}")
     }
@@ -73,7 +73,7 @@ class WebExport {
         appendLine("        {")
         for (o in Catalog.ores) {
             val names = OreSearch.aliasesOf(o.id).joinToString(", ") { cs(it) }
-            appendLine("            new Ore(${cs(o.id)}, ${cs(o.name)}, ${o.signature ?: 0}, ${cs(o.rarity.name)}, ${cs(o.signatureNote ?: "")}, new[] { $names }),")
+            appendLine("            new Ore(${cs(o.id)}, ${cs(o.name)}, ${o.signature ?: 0}, ${cs(o.rarity.name)}, ${cs(o.signatureNote ?: "")}, ${o.maxRocks}, new[] { $names }),")
         }
         appendLine("        };")
         appendLine("        public static readonly Salvage[] Other =")
@@ -117,7 +117,7 @@ class WebExport {
                 revs += mapOf("mass" to mass, "resist" to resist, "instab" to instab, "crew" to crew, "craft" to craft,
                     "results" to r.map { mapOf("ship" to it.ship.id, "party" to it.party, "best" to opt(it.best), "cheapest" to opt(it.cheapest), "reason" to it.reason) })
             }
-        val sigs = listOf(3000, 17080, 6340, 12000, 2400, 9555, 4180, 123).associate { it.toString() to Mining.matchSignature(it).map { m -> mapOf("names" to m.names, "base" to m.base, "count" to m.count) } }
+        val sigs = listOf(3000, 17080, 6340, 9510, 12000, 2400, 9555, 4180, 123, 21350, 63000).associate { it.toString() to Mining.matchSignature(it).map { m -> mapOf("names" to m.names, "base" to m.base, "count" to m.count) } }
         val codes = listOf(emptyList(), listOf("iron"), listOf("iron", "quantainium", "gold"), OreCode.ORDER, listOf("saldynium", "quantainium"))
             .map { mapOf("ores" to it, "code" to OreCode.encode(it)) }
         System.getenv("MINERS_OVERLAY_DIR")?.let { File(it, "OreData.g.cs").writeText(overlayData()) }

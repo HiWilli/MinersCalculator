@@ -10,9 +10,11 @@ namespace SCMinersOverlay
     {
         public readonly string Id, Name, Rarity, Note;
         public readonly int Signature;
+        /** Больше камней в скоплении не бывает (cryon.rocks, 5.0); меньше — бывает. */
+        public readonly int MaxRocks;
         public readonly string[] Aliases;
-        public Ore(string id, string name, int signature, string rarity, string note, string[] aliases)
-        { Id = id; Name = name; Signature = signature; Rarity = rarity; Note = note; Aliases = aliases; }
+        public Ore(string id, string name, int signature, string rarity, string note, int maxRocks, string[] aliases)
+        { Id = id; Name = name; Signature = signature; Rarity = rarity; Note = note; MaxRocks = maxRocks; Aliases = aliases; }
         public string RuName => Aliases.Length > 0 ? Aliases[0] : "";
         public Color Color => OreData.RarityColor(Rarity);
     }
@@ -59,34 +61,14 @@ namespace SCMinersOverlay
                 {
                     Base = g.Key, Color = g.First().Color,
                     Name = string.Join("/", g.Select(o => russian && o.RuName != "" ? o.RuName : o.Name)),
-                    MaxRocks = clusterLimit ? g.Max(o => MaxRocksOf(o.Id)) : 99,
+                    MaxRocks = clusterLimit ? g.Max(o => o.MaxRocks) : 99,
                 }).ToList();
             if (salvage) rows.AddRange(Other.Select(s => new BoardRow { Base = s.Base, Name = s.Name.Replace("Обломки кораблей (сальваж)", "Сальваж").Replace("Обломки ", "Сальваж "), Color = SalvageColor }));
             return rows.OrderBy(r => r.Base).ToList();
         }
 
-        // ---------- Сколько камней бывает в скоплении (cryon.rocks, игра 5.0.0) ----------
-
-        /**
-         * Наибольшее число камней в скоплении по типу камня. Меньше бывает (часть камней уже выкопана
-         * или далеко от точки скана — у нас есть снимки Torite ×1), больше — нет.
-         * Tungsten своего камня не имеет (встречается в Laranite/Lindinium) — взят как у соседей по уровню.
-         * Самоцветы без данных (Carinite, Sadaryx, Jaclium, Saldynium) — по наибольшему у самоцветов.
-         */
-        static readonly Dictionary<string, int> MaxRocks = new Dictionary<string, int>
-        {
-            ["quantainium"] = 2, ["stileron"] = 2, ["savrilium"] = 2,
-            ["riccite"] = 3, ["lindinium"] = 3, ["ouratite"] = 3,
-            ["gold"] = 4, ["bexalite"] = 4, ["taranite"] = 4, ["borase"] = 4, ["beryl"] = 4,
-            ["agricium"] = 5, ["tungsten"] = 5, ["laranite"] = 5, ["titanium"] = 5, ["torite"] = 5, ["aslarite"] = 5,
-            ["ice"] = 6, ["hephaestanite"] = 6, ["quartz"] = 6, ["tin"] = 6, ["copper"] = 6,
-            ["aluminum"] = 6, ["corundum"] = 6, ["iron"] = 6, ["silicon"] = 6,
-            ["glacosite"] = 21, ["aphorite"] = 21, ["dolivine"] = 21, ["beradom"] = 21,
-            ["feynmaline"] = 25, ["hadanite"] = 25, ["janalite"] = 25,
-        };
-        const int GemMaxRocks = 25, SalvageMaxCount = 20;
-
-        public static int MaxRocksOf(string id) => MaxRocks.TryGetValue(id, out var n) ? n : GemMaxRocks;
+        /** Сальваж: данных о размере нет — как и раньше, до 20 обломков. */
+        const int SalvageMaxCount = 20;
 
         // ---------- Что за руда по сигнатуре (как в Android: Mining.matchSignature) ----------
 
@@ -104,7 +86,7 @@ namespace SCMinersOverlay
             var res = new List<SigMatch>();
             if (value <= 0) return res;
             double tol = Math.Max(10, value * 0.0025);
-            int Max(Ore o) => clusterLimit ? MaxRocksOf(o.Id) : SalvageMaxCount;
+            int Max(Ore o) => clusterLimit ? o.MaxRocks : SalvageMaxCount;
             string Name(Ore o) => russian && o.RuName != "" ? o.RuName : o.Name;
             foreach (var g in Ores.Where(o => o.Signature > 0).GroupBy(o => o.Signature))
                 for (int n = 1, top = g.Max(Max); n <= top; n++)

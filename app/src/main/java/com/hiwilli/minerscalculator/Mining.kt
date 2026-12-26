@@ -311,12 +311,19 @@ object Mining {
     fun signatureBases(): List<Pair<Int, List<Ore>>> =
         Catalog.ores.filter { it.signature != null }.groupBy { it.signature!! }.toList().sortedBy { it.first }
 
+    /**
+     * Сигнатура = база × число камней. Руда предлагается, только если столько камней в её скоплении бывает
+     * (Ore.maxRocks): 9510 — не Quantainium ×3. Сальваж — до maxCount обломков.
+     */
     fun matchSignature(value: Int, maxCount: Int = 20): List<SigMatch> {
         if (value <= 0) return emptyList()
         val tol = max(10.0, value * 0.0025)
         val out = ArrayList<SigMatch>()
         for ((base, ores) in signatureBases()) {
-            for (n in 1..maxCount) if (abs(value - base * n) <= tol) out += SigMatch(ores.map { it.name }, base, n, ores)
+            for (n in 1..ores.maxOf { it.maxRocks }) if (abs(value - base * n) <= tol) {
+                val ok = ores.filter { it.maxRocks >= n }
+                out += SigMatch(ok.map { it.name }, base, n, ok)
+            }
         }
         for ((name, base) in Catalog.otherSignatures) {
             for (n in 1..maxCount) if (abs(value - base * n) <= tol) out += SigMatch(listOf(name), base, n, emptyList())

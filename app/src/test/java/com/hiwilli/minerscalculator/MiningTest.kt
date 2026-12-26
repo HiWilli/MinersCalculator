@@ -87,6 +87,11 @@ class MiningTest {
         assertTrue(q.any { it.names.contains("Quantainium") && it.count == 2 })
         val amb = Mining.matchSignature(12000)
         assertTrue(amb.size >= 2) // 4 × 3000 и 3 × 4000
+        // размер скоплений: Quantainium бывает только по 1–2 камня, Taranite — до 4
+        assertTrue(Mining.matchSignature(3170 * 3).none { "Quantainium" in it.names })
+        assertEquals(listOf("Iron"), Mining.matchSignature(21350).flatMap { it.names })
+        assertEquals(2, Catalog.ores.first { it.id == "quantainium" }.maxRocks)
+        assertEquals(5, Catalog.ores.first { it.id == "tungsten" }.maxRocks) // нет своих данных — по редкости
     }
 
     @Test fun qualityMultiplier() {

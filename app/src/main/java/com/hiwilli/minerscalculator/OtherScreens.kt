@@ -74,7 +74,8 @@ fun SignatureTableScreen(state: AppState) {
                 Spacer(Modifier.height(6.dp))
                 mine.filter { it.signatureNote != null }.forEach { o -> Small("${o.name}: ${o.signatureNote}", Nyx.Muted) }
                 OverlayCode(state)
-                Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0).", Nyx.Muted)
+                Small("Руды берутся из вкладки «Подбор». Сигнатура месторождения = сигнатура камня × число камней (scminer.rocks, патч 5.0). " +
+                    "Пусто — столько камней в скоплении этой руды не бывает (cryon.rocks).", Nyx.Muted)
             }
         }
     }
@@ -108,11 +109,13 @@ private fun Toggle(text: String, on: Boolean, onClick: () -> Unit) {
 private fun SigMatrix(state: AppState, ores: List<Ore>, wide: Boolean) {
     val byBase = ores.groupBy { it.signature!! }.toSortedMap()
     // руды с одинаковой базой (самоцветы 3000 / 4000) — одной строкой
-    val rows = byBase.map { (_, os) -> if (os.size == 1) os[0] else os[0].copy(name = os.joinToString("/") { it.name }) }
+    val rows = byBase.map { (_, os) ->
+        if (os.size == 1) os[0] else os[0].copy(name = os.joinToString("/") { it.name }, cluster = os.maxBy { it.maxRocks }.cluster)
+    }
     SigTable(rows, byOreColumns = false)
     Spacer(Modifier.height(4.dp))
     Small("Сальваж: " + Catalog.otherSignatures.joinToString(" · ") { "${it.first} ${it.second}" }, Nyx.Muted)
-    Small("Сигнатуры — scminer.rocks (патч 5.0). Обломки — Star Citizen Wiki.", Nyx.Muted)
+    Small("Сигнатуры — scminer.rocks (патч 5.0), размер скоплений — cryon.rocks: пустая клетка — столько камней не бывает. Обломки — Star Citizen Wiki.", Nyx.Muted)
 }
 
 // ---------------- Окно ввода сигнатуры ----------------

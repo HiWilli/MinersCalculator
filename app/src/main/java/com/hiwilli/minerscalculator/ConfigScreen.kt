@@ -246,8 +246,11 @@ private val numStyle = TextStyle(fontFeatureSettings = "tnum")
  * Широкие столбцы не нужны: если не помещается, таблица прокручивается вбок.
  */
 @Composable
-fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
+fun SigTable(ores: List<Ore>, byOreColumns: Boolean, maxCounts: Int = 10) {
     if (ores.isEmpty()) return
+    // столбцов не больше, чем бывает камней: только Quantainium — только 1× и 2×
+    val counts = minOf(maxCounts, ores.maxOf { it.maxRocks })
+    fun cell(o: Ore, n: Int) = if (n <= o.maxRocks) "${o.signature!! * n}" else ""
     val zebra = Nyx.Panel2.copy(alpha = 0.55f)
     // Ширина столбца — по самому длинному числу в текущем шрифте: при крупном системном шрифте разряды не обрезаются.
     val measurer = rememberTextMeasurer()
@@ -279,7 +282,7 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
                     }
                     (1..counts).forEach { n ->
                         Row(Modifier.height(rowH).background(if (n % 2 == 1) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
-                            ores.forEach { o -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
+                            ores.forEach { o -> Text(cell(o, n), Modifier.width(colW), fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
                                 style = numStyle, textAlign = TextAlign.Center, maxLines = 1) }
                         }
                     }
@@ -304,7 +307,7 @@ fun SigTable(ores: List<Ore>, byOreColumns: Boolean, counts: Int = 10) {
                     }
                     ores.forEachIndexed { i, o ->
                         Row(Modifier.height(rowH).background(if (i % 2 == 0) zebra else Color.Transparent), verticalAlignment = Alignment.CenterVertically) {
-                            (1..counts).forEach { n -> Text("${o.signature!! * n}", Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
+                            (1..counts).forEach { n -> Text(cell(o, n), Modifier.width(colW), fontSize = 14.sp, fontWeight = FontWeight.SemiBold,
                                 style = numStyle, textAlign = TextAlign.Center, maxLines = 1) }
                         }
                     }
