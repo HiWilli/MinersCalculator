@@ -19,6 +19,8 @@ jobs:
       VERSION_CODE: ${{ github.run_number }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # история и теги — для списка изменений с прошлого релиза
 
       - uses: actions/setup-java@v4
         with:
@@ -58,7 +60,12 @@ jobs:
         run: |
           dotnet build windows-overlay/SCMinersOverlay -c Release -p:Version=1.0.${VERSION_CODE}
           cd windows-overlay/SCMinersOverlay/bin/Release/net48
-          zip -9 "$GITHUB_WORKSPACE/dist/SCMinersOverlay-1.0.${VERSION_CODE}-windows.zip" SCMinersOverlay.exe SCMinersOverlay.exe.config
+          cp "$GITHUB_WORKSPACE/GUIDE.md" Инструкция.md
+          # zipfile ставит флаг UTF-8 — русское имя файла не превратится в кракозябры в Проводнике
+          python3 -c 'import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED, compresslevel=9) as z:
+              for f in sys.argv[2:]: z.write(f)' \
+            "$GITHUB_WORKSPACE/dist/SCMinersOverlay-1.0.${VERSION_CODE}-windows.zip" SCMinersOverlay.exe SCMinersOverlay.exe.config Инструкция.md
 
       - uses: actions/upload-artifact@v4
         with:
@@ -69,7 +76,17 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git log -1 --pretty=%B > notes.txt
+          # Описание релиза: что нового с прошлого релиза + полная инструкция (GUIDE.md) — всегда
+          PREV=$(git describe --tags --abbrev=0 HEAD^ 2>/dev/null || true)
+          {
+            echo "## Что нового"
+            echo
+            if [ -n "$PREV" ]; then git log "$PREV..HEAD" --no-merges --pretty='- %s'; else git log -1 --pretty='- %s'; fi
+            echo
+            echo "---"
+            echo
+            cat GUIDE.md
+          } > notes.txt
           TAG="v1.0.${VERSION_CODE}"
           # GitHub иногда отвечает 500 на создание релиза — повторяем
           for i in 1 2 3 4 5 6; do
