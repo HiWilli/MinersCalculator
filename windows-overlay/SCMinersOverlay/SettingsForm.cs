@@ -181,7 +181,7 @@ namespace SCMinersOverlay
 
             t.Controls.Add(Hint("В игре: Ctrl+Alt+F6 — показать/скрыть, Ctrl+Alt+F7 — следующий корабль, Ctrl+Alt+F8 — перемещение " +
                 "(стрелки с Ctrl+Alt двигают табло, PgUp/PgDn с Ctrl+Alt — видимость).\n" +
-                "Star Citizen: Graphics → Window Mode → Borderless. Поверх полноэкранного режима Windows оверлей не рисует."));
+                "Если табло не видно поверх игры: в свойствах StarCitizen.exe → «Совместимость» снимите «Отключить оптимизацию во весь экран» или включите Borderless."));
 
             autostart.AutoSize = true;
             autostart.Checked = AutostartEnabled;
